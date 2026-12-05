@@ -213,3 +213,21 @@
   `git show --output=<file>` は書き込める)ので、許可は引数で書き込めないコマンドに限る。
   委譲 CLI の子プロセスには Claude の Read deny が効かない。
 - 反映: cli-routing「権限で止まらないコマンドの書き方」と `.claude/settings.json` に反映済み(#27)。
+
+## 厳しすぎる権限は形骸化する — 守る範囲をリストで登録する
+
+- 事実: ユーザー設定の `blockReadsOutsideWorkingDirectories` が有効だと、シェルが解析できない
+  コマンド(リダイレクト先に `$VAR` や `$(...)` を含むもの)は必ず確認になり、作業ディレクトリを
+  worktree に移すとメイン側の読み取りもブロックされた。確認が多発してユーザーは「形骸化している」と
+  判断した(#29)。共有設定の `Read(**/.env)` のような deny は現在の作業ディレクトリ起点なので、
+  `additionalDirectories` で足したディレクトリには効かない。Claude の Read/Edit の deny は
+  Bash(`cat`・`grep`)と委譲 CLI には効かない。`mv` には対話確認のエイリアスがあった。
+- 知見: 読み取りは既定で止めず、守るものを `.agent/denylist.txt` に登録して
+  `tools/dir-access.sh sync` で絶対パスの deny にする方が、確認を減らしつつ守れる。確認は
+  critical な操作(push・マージ・sudo・秘密情報)だけに残す。gitignore 済みの個人ファイル
+  (`.env`・`settings.local.json`・`allowlist.txt`)は worktree へシンボリックリンクし、作業を worktree で
+  完結させる。シンボリックリンクの解決は `cd -P` に頼らず要素単位で行う(検索権限の無い
+  ディレクトリと未作成のパスで失敗するため)。agy のモデル一覧は変わる(`gemini-3.8-flash-*`・
+  `gemini-4-argon-*` が消えていた)ので、委譲前に `agy models` で確かめる。
+- 反映: `tools/dir-access.sh`・`tools/new-bolt.sh`・cli-routing・README・git.md に反映済み(#29)。
+  agy の Neon/Carbon(複雑)・Hydrogen(単純・調査)へのモデル表の改訂は別 issue。

@@ -71,6 +71,16 @@
 - `.gemini/settings.json` — GEMINI.md をコンテキストとして読み、自動承認は off、
   破壊的コマンドを除外する例。
 
+- `.agent/allowlist.txt` / `.agent/denylist.txt` — リポジトリ外のディレクトリ(他アプリ・
+  共有ライブラリ・システム設定など)の権限スコープを1行1パスで登録する。denylist(秘密情報の
+  既定値入り・コミット済み)は読み書きとも拒否し、常に優先する。allowlist は書き込み(`rw`)と
+  委譲先に渡すディレクトリの登録に使う(`blockReadsOutsideWorkingDirectories` を有効にした環境では
+  読み取りの許可範囲にもなる)。allowlist は個人のパスを書くため
+  gitignore 済みで、`.agent/allowlist.example.txt` をコピーして作る。clone 直後と、Claude Code を
+  起動する作業ツリーごとに `tools/dir-access.sh sync` を1回実行して `.claude/settings.local.json` に
+  反映する(未実行だと既定の denylist も Claude Code に反映されない)。Codex・agy へは
+  `tools/dir-access.sh args codex|agy` の出力を `--add-dir` 引数として渡す。
+
 いずれも「プラクティスの出発点」であり、導入プロジェクトのポリシーに合わせて調整する。
 
 ## チュートリアル: 最初の bolt(企画の例)

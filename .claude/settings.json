@@ -25,7 +25,11 @@
       "Bash(ls:*)",
       "Bash(find:*)",
       "Bash(grep:*)",
-      "Bash(mkdir:*)"
+      "Bash(mkdir:*)",
+      "Bash(./tools/dir-access.sh check)",
+      "Bash(./tools/dir-access.sh args:*)",
+      "Bash(./tools/dir-access.sh allowed:*)",
+      "Bash(./tools/test-dir-access.sh)"
     ],
     "deny": [
       "Bash(rm -rf:*)",

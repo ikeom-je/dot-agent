@@ -31,3 +31,5 @@ target/
 # ローカル設定・ハーネスの一時ファイル(個人環境のみ)
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+.agent/allowlist.txt
+.claude/dir-access.managed.json

@@ -116,9 +116,19 @@ agy --mode plan --model gemini-4-hydrogen-high -p "<レビュー依頼>" </dev/n
 `codex exec` / `agy` の委譲は `-o` 等で書き込めて子プロセスに秘密情報の deny も効かないため、
 共有設定では許可しない。承認を省きたい人は個人の `.claude/settings.local.json` に自己責任で足す):
 
-- **読み書きはリポジトリ配下で完結させる** — worktree は `.worktree/<名前>/...` のパスで読む。
-  `../` やリポジトリ外の絶対パスは読み取りブロックで止まる。一時ファイルはセッションの
-  scratchpad かリポジトリ内の無視済みディレクトリに置く。
+- **権限のスコープはリストで登録する** — 書き込みは既定でリポジトリ配下(一時ファイルは
+  セッションの scratchpad かリポジトリ内の無視済みディレクトリ)。リポジトリ外は、守るものを
+  `.agent/denylist.txt`、書き込みや委譲先に渡すディレクトリを `.agent/allowlist.txt`(`rw`)に
+  登録し、`./tools/dir-access.sh sync` で Claude Code の設定に反映する。リポジトリ外の読み取りは
+  denylist に無ければ止めない(Claude Code の `blockReadsOutsideWorkingDirectories` を有効に
+  している環境では、allowlist に載せた範囲だけが読める)。
+  - **denylist のパスはどの CLI でも読まない・書かない**。Claude Code の deny は Read/Edit
+    ツールにしか効かず、シェル(`cat`・`grep`・`find`)や Codex・agy には強制されない。
+    リポジトリ外をシェルや委譲先で扱う前に `./tools/dir-access.sh allowed <パス>` で判定する
+    (`deny` なら扱わない、`none` なら allowlist に無い)。
+  - Codex・agy にリポジトリ外を扱わせるときは Bash 経路で呼び、`./tools/dir-access.sh args codex`
+    (`-s workspace-write` の委譲用。rw のみ)/ `args agy` の出力を引数としてそのまま書き写す
+    (`$(...)` で埋め込まない — 確認待ちになる)。MCP・subagent 経由では `--add-dir` を渡せない。
 - **ファイルの中身は Read ツールで読む** — `cat`・`sed -n`・`head` はシェルの許可が要る。
 - **作業中に削除しない** — `rm -rf` は deny で拒否され、`rm`・`rmdir` は確認待ちになる。
   一時ファイルは scratchpad に置いて残し、削除が要るものは最後にまとめて人間に依頼するか

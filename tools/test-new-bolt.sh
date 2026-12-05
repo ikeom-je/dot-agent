@@ -135,4 +135,36 @@ out=$(cd "$t/bare.git" && NEW_BOLT_NO_GH=1 "$SCRIPT" e-topic 2>&1); code=$?
 assert "bare リポジトリは exit 1" 1 "$code" "$out" "bare"
 rm -rf "$t"
 
+# ケース12: メインにある gitignore 済みの個人ファイルは worktree にシンボリックリンクされ、
+# 追跡済みのファイル(.env.example)とメインに無いファイルはリンクしない
+t=$(mktemp -d); make_fixture_repo "$t/repo"
+printf '.env\n.env.*\n!.env.example\n.claude/settings.local.json\n.agent/allowlist.txt\n' > "$t/repo/.gitignore"
+echo "EXAMPLE=1" > "$t/repo/.env.example"
+git -C "$t/repo" add -A && git -C "$t/repo" -c user.email=t@t -c user.name=t commit -q -m ignore
+echo "A=1" > "$t/repo/.env"; echo "B=1" > "$t/repo/.env.local"
+mkdir -p "$t/repo/.claude"; echo "{}" > "$t/repo/.claude/settings.local.json"
+out=$(cd "$t/repo" && NEW_BOLT_NO_GH=1 "$SCRIPT" f-topic 2>&1); code=$?
+assert "個人ファイルありで exit 0" 0 "$code" "$out"
+wt="$t/repo/.worktree/f-topic"
+for f in .env .env.local .claude/settings.local.json; do
+  [ -L "$wt/$f" ] && [ "$(cat "$wt/$f")" = "$(cat "$t/repo/$f")" ] && echo "PASS: $f をリンク" || { echo "FAIL: $f がリンクされていない"; FAILED=1; }
+done
+[ ! -L "$wt/.env.example" ] && [ -f "$wt/.env.example" ] && echo "PASS: 追跡済みの .env.example はリンクしない" || { echo "FAIL: .env.example がリンクされた"; FAILED=1; }
+[ ! -e "$wt/.agent/allowlist.txt" ] && echo "PASS: メインに無いファイルはリンクしない" || { echo "FAIL: 無いファイルがリンクされた"; FAILED=1; }
+! git -C "$wt" status --porcelain | grep -qE "\.env|settings\.local" && echo "PASS: リンクが未追跡に出ない" || { echo "FAIL: git status に出る"; git -C "$wt" status --porcelain; FAILED=1; }
+rm -rf "$t"
+
+# ケース13: 実行ディレクトリに別の .env.* があっても、リンク対象はメイン基準で探す
+t=$(mktemp -d); make_fixture_repo "$t/repo"
+printf '.env\n.env.*\n.agent/allowlist.txt\n' > "$t/repo/.gitignore"
+git -C "$t/repo" add -A && git -C "$t/repo" -c user.email=t@t -c user.name=t commit -q -m ignore
+echo "B=1" > "$t/repo/.env.local"
+mkdir -p "$t/repo/.agent"; echo "~/x" > "$t/repo/.agent/allowlist.txt"
+mkdir -p "$t/repo/sub"; echo "Z=1" > "$t/repo/sub/.env.zz"
+out=$(cd "$t/repo/sub" && NEW_BOLT_NO_GH=1 "$SCRIPT" g-topic 2>&1); code=$?
+assert "サブディレクトリから実行して exit 0" 0 "$code" "$out"
+[ -L "$t/repo/.worktree/g-topic/.agent/allowlist.txt" ] && echo "PASS: allowlist.txt をリンク" || { echo "FAIL: allowlist.txt がリンクされていない"; FAILED=1; }
+[ -L "$t/repo/.worktree/g-topic/.env.local" ] && echo "PASS: 実行場所に関わらず .env.local をリンク" || { echo "FAIL: .env.local がリンクされていない"; FAILED=1; }
+rm -rf "$t"
+
 [ $FAILED -eq 0 ] && echo "ALL TESTS PASSED" || { echo "TESTS FAILED"; exit 1; }

@@ -75,6 +75,20 @@ fi
 
 git worktree add "$WORKTREE" -b "$BRANCH" || { echo "エラー: worktree の作成に失敗しました" >&2; exit 1; }
 
+# gitignore 済みの個人ファイルは worktree に引き継がれない。コピーすると秘密情報が複製され
+# 更新もずれるため、メイン側へのシンボリックリンクにする(追跡済みのファイルは worktree に既にある)
+# パターンは引用して外側で展開させない(実行ディレクトリ基準で展開されるため)。内側で REPO_ROOT 基準に展開する
+for rel in '.env' '.env.*' '.claude/settings.local.json' '.agent/allowlist.txt'; do
+  for src in "$REPO_ROOT"/$rel; do
+    [ -f "$src" ] || continue
+    rel_path="${src#"$REPO_ROOT"/}"
+    git -C "$REPO_ROOT" check-ignore -q "$rel_path" || continue
+    [ -e "$WORKTREE/$rel_path" ] && continue
+    mkdir -p "$(dirname "$WORKTREE/$rel_path")" && ln -s "$src" "$WORKTREE/$rel_path" \
+      && echo "リンク: $rel_path -> メイン側"
+  done
+done
+
 WORK_DIR="$WORKTREE/docs/work/$TOPIC"
 mkdir -p "$WORK_DIR" || { echo "エラー: work ディレクトリの作成に失敗しました: $WORK_DIR" >&2; exit 1; }
 

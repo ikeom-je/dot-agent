@@ -231,3 +231,14 @@
   `gemini-4-argon-*` が消えていた)ので、委譲前に `agy models` で確かめる。
 - 反映: `tools/dir-access.sh`・`tools/new-bolt.sh`・cli-routing・README・git.md に反映済み(#29)。
   agy の Neon/Carbon(複雑)・Hydrogen(単純・調査)へのモデル表の改訂は別 issue。
+
+## 権限は「秘密情報と外部送信・push だけ確認」にし、表記ゆれはフックで拾う
+
+- 事実: dot-agent を適用したプロジェクトだけ確認が多発し、調査→デプロイ→検証を一気に進める運用を
+  止めていた(#32)。前置一致の権限ルールでは `git -C <dir> push`・`(cd x && git push)`・`VAR=1 git push`・
+  `cat .env`・`curl -d@file` を拾えない。BSD sed は置換の `\n` で改行を作らず、`:a; …; ta` のラベル構文も
+  通らない。`blockReadsOutsideWorkingDirectories` は設定ファイルから消しても起動中のセッションには残る。
+- 知見: Bash は包括許可にし、PreToolUse フック(`tools/guard-bash.sh`)でコマンド文字列を見て、秘密情報・
+  push/マージ・データ送信のときだけ ask を返す。デプロイ・削除・sudo は止めない。誤検知(`process.env.X`)
+  と見逃しの両方をテストで固定する。権限設定を変えたら Claude Code を再起動して確かめる。
+- 反映: `.claude/settings.json`・`tools/guard-bash.sh`・cli-routing・README に反映済み(#32)。

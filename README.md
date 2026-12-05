@@ -64,8 +64,13 @@
 
 ## 設定ファイルの方針
 
-- `.claude/settings.json` — 読み取り系と git の日常操作を allow、破壊的操作
-  (`rm -rf`、force push、`reset --hard`)と秘密情報の読み取りを deny する安全側の例。
+- `.claude/settings.json` — credentials・PII の読み込みと、外部送信・push の可能性があるときだけ確認し、
+  それ以外(クラウドへのデプロイ・削除を含む)は自動実行にする。Bash 全般・どこでもの読み取り・
+  リポジトリとホーム配下と /tmp への書き込みを allow、`git push`・PR マージと秘密情報(`.env`・鍵・
+  credentials・`~/.ssh` 等。どのディレクトリでも)の読み書きを ask。Bash の表記ゆれやデータ送信
+  (`curl -d`・`scp host:` 等)は PreToolUse フック `tools/guard-bash.sh` が ask にする。
+  `blockReadsOutsideWorkingDirectories` はユーザー設定でも有効にしない(作業ディレクトリ外の
+  参照が毎回止まり、シェルが解析できないコマンドも必ず確認になるため)。
 - `.codex/config.toml` — worker 用途のため `workspace-write` サンドボックス+ネットワーク遮断。
   モデルと effort の既定値は AGENTS.md「モデル割り当て」の標準規模・実装に合わせてある。
 - `.gemini/settings.json` — GEMINI.md をコンテキストとして読み、自動承認は off、

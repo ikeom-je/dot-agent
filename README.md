@@ -12,11 +12,12 @@
   エージェント編成表(AGENTS.md)の「代替」列に従い、検索は指揮者自身の WebSearch、
   実装は指揮者が自分で行う。レビューは cross-reviewer subagent(別コンテキスト)で行い、
   同モデルレビューになる旨を記録する(review.md のフォールバック規定)。委譲先を後から足すときは
-  [cli-routing の呼び出し方](.claude/skills/cli-routing/SKILL.md)(ヘッドレスCLIの
-  汎用経路を含む)と [skill-install](.claude/skills/skill-install/SKILL.md)(外部スキルの
+  [cli-routing の呼び出し方](.agents/skills/cli-routing/SKILL.md)(ヘッドレスCLIの
+  汎用経路を含む)と [skill-install](.agents/skills/skill-install/SKILL.md)(外部スキルの
   安全な導入)を参照。
 - Claude Code / Codex / Antigravity / DeepSeek Harness のどれでも AGENTS.md を起点に使える
-  (Codex は AGENTS.md をネイティブに読む。それ以外の読ませ方は cli-routing)。
+  (Codex・Antigravity は AGENTS.md と `.agents/skills/` をネイティブに読み、Claude Code は CLAUDE.md と
+  `.claude/skills/` のリンク経由で同じものを読む。CLI ごとの入口は AGENTS.md「CLI 別の入口と既定役割」)。
 
 ## 思想(3行)
 
@@ -45,16 +46,17 @@
 | パス | 役割 |
 |---|---|
 | `AGENTS.md` | ★単一ソースの常時コンテキスト(原則・エージェント編成表・規模別モデル割り当て・収束パラメータ・禁止事項) |
-| `CLAUDE.md` | AGENTS.md を import + Claude=オーケストレーター宣言 |
-| `GEMINI.md` | AGENTS.md 参照 + Gemini/Antigravity=worker 宣言 |
-| `.claude/skills/bolt/` | 1サイクルの進行役(開始→フェーズ判定→収束チェック) |
+| `CLAUDE.md` / `GEMINI.md` | AGENTS.md へのシンボリックリンク(CLI 別の既定役割も AGENTS.md に書く) |
+| `.agents/` | CLI に依存しない正本(スキル・エージェント定義・権限スコープと検出のリスト)。Codex・Antigravity は `.agents/skills/` を自動発見する |
+| `.claude/skills/` `.claude/agents/` | Claude Code 用の `.agents/` へのシンボリックリンク。`tools/link-agents.sh sync` で作る |
+| `.agents/skills/bolt/` | 1サイクルの進行役(開始→フェーズ判定→収束チェック) |
 | `.claude/output-styles/fable-mode.md` | Sonnet/Opus向け報告スタイル補強(結論先行・境界意識)。`/config`でオプトイン |
-| `.claude/skills/cli-routing/` | CLI 使い分けの判断表・委譲の損益分岐・失敗時フォールバック |
-| `.claude/skills/cross-review/` | クロスモデルレビューの実行手順(依頼の型・往復プロトコル・採否記録) |
+| `.agents/skills/cli-routing/` | CLI 使い分けの判断表・委譲の損益分岐・失敗時フォールバック |
+| `.agents/skills/cross-review/` | クロスモデルレビューの実行手順(依頼の型・往復プロトコル・採否記録) |
 | `tools/` | check-links.sh: リンク検証(このリポジトリの正式グリーン判定。既知の制限: コードブロック内のリンク記法も検査対象のため、実在しない例をリンク記法で書かない)。new-bolt.sh: bolt 開始(worktree・ブランチ・work dir)の一括作成。search-knowledge.sh: 知見の3層(insights.md・git log・issue/PR)横断検索 |
-| `.claude/skills/prfaq/` `.claude/skills/ux-research/` | 上流フェーズのスキル(企画・調査) |
-| `.claude/skills/user-story/` `.claude/skills/ux-design/` | UXフェーズのスキル(ストーリー・体験設計) |
-| `.claude/agents/` | codex-worker / ux-researcher / cross-reviewer subagent |
+| `.agents/skills/prfaq/` `.agents/skills/ux-research/` | 上流フェーズのスキル(企画・調査) |
+| `.agents/skills/user-story/` `.agents/skills/ux-design/` | UXフェーズのスキル(ストーリー・体験設計) |
+| `.agents/agents/` | codex-worker / ux-researcher / cross-reviewer subagent |
 | `docs/process/` | lifecycle / git / test / review / release / workflows(ユースケース別プロファイル)のプロセスと収束ルール |
 | `docs/product/templates/` | PRFAQ / UX調査 / ユーザーストーリー / UX設計 / Lean Canvas / ピッチ資料 テンプレート |
 | `docs/design/templates/` | design-doc / ADR テンプレート |
@@ -73,15 +75,15 @@
   参照が毎回止まり、シェルが解析できないコマンドも必ず確認になるため)。
 - `.codex/config.toml` — worker 用途のため `workspace-write` サンドボックス+ネットワーク遮断。
   モデルと effort の既定値は AGENTS.md「モデル割り当て」の標準規模・実装に合わせてある。
-- `.gemini/settings.json` — GEMINI.md をコンテキストとして読み、自動承認は off、
+- `.gemini/settings.json` — Gemini CLI 用(agy は読まない)。AGENTS.md をコンテキストとして読み、自動承認は off、
   破壊的コマンドを除外する例。
 
-- `.agent/allowlist.txt` / `.agent/denylist.txt` — リポジトリ外のディレクトリ(他アプリ・
+- `.agents/allowlist.txt` / `.agents/denylist.txt` — リポジトリ外のディレクトリ(他アプリ・
   共有ライブラリ・システム設定など)の権限スコープを1行1パスで登録する。denylist(秘密情報の
   既定値入り・コミット済み)は読み書きとも拒否し、常に優先する。allowlist は書き込み(`rw`)と
   委譲先に渡すディレクトリの登録に使う(`blockReadsOutsideWorkingDirectories` を有効にした環境では
   読み取りの許可範囲にもなる)。allowlist は個人のパスを書くため
-  gitignore 済みで、`.agent/allowlist.example.txt` をコピーして作る。clone 直後と、Claude Code を
+  gitignore 済みで、`.agents/allowlist.example.txt` をコピーして作る。clone 直後と、Claude Code を
   起動する作業ツリーごとに `tools/dir-access.sh sync` を1回実行して `.claude/settings.local.json` に
   反映する(未実行だと既定の denylist も Claude Code に反映されない)。Codex・agy へは
   `tools/dir-access.sh args codex|agy` の出力を `--add-dir` 引数として渡す。
@@ -106,7 +108,7 @@ claude > 検証記録を PR 本文に書き、知見を docs/knowledge/ に dump
 
 実装 bolt でも流れは同じで、フェーズ 7〜9(設計→実装→テスト)では
 [docs/process/test.md](docs/process/test.md) の収束条件と
-[cli-routing](.claude/skills/cli-routing/SKILL.md) の委譲判断が効く。
+[cli-routing](.agents/skills/cli-routing/SKILL.md) の委譲判断が効く。
 
 ## このリポジトリ自体の開発
 

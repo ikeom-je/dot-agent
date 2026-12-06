@@ -18,11 +18,18 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 
 ## スキル・エージェント定義の互換性(全CLI共通)
 
-`.claude/skills/*/SKILL.md` と `.claude/agents/*.md` は全CLI共通の Markdown 定義
-(置き場所が `.claude/` なだけ)。Claude Code 以外のCLI(Codex / Antigravity /
-DeepSeek Harness 等)が使う場合:
+正本は CLI に依存しない `.agents/` に置く(`.agents/skills/*/SKILL.md` と `.agents/agents/*.md`)。
 
-- **スキル**: 自動発見されないので、AGENTS.md の参照表からパスを引き、ファイルを読んで従う。
+| CLI | スキルの見つけ方 |
+|---|---|
+| Claude Code | `.claude/skills/<name>` と `.claude/agents/<name>.md` の相対シンボリックリンク経由で自動発見 |
+| Codex / Antigravity | `.agents/skills/` をネイティブに自動発見 |
+| DeepSeek Harness など自動発見しない CLI | AGENTS.md の参照表からパスを引き、ファイルを読んで従う |
+
+スキル・エージェント定義を足したら、`.agents/` に置いてから `./tools/link-agents.sh sync` で Claude Code 用のリンクを作る
+(`.claude/` に実体を置かない。他の CLI から見えなくなり、`link-agents.sh check` が失敗する)。
+
+- **スキル**: 自動発見する CLI はそのまま使う。しない CLI は上の表のとおりファイルを読んで従う。
 - **エージェント定義**: frontmatter の `tools:`(Claude Code 固有)は無視し、
   本文を役割指示として対象CLIに渡す(手段は下の「呼び出し方」)。
 
@@ -82,7 +89,7 @@ DeepSeek Harness 等)が使う場合:
 
 1. AGENTS.md のエージェント編成表の「担当」「代替」列を書き換える(領域の行が無ければ追加)。
 2. 下の「呼び出し方」対応に、新担当への呼び出し手段があるか確認する。無ければ
-   subagent 定義(`.claude/agents/`)や利用プラグインを追加・調整する。
+   subagent 定義(`.agents/agents/`。足したら `./tools/link-agents.sh sync`)や利用プラグインを追加・調整する。
 3. 変更理由(どのモデルのどの強みを根拠にしたか)を ADR
    ([docs/design/templates/adr.md](../../../docs/design/templates/adr.md))として1枚残す。
 4. 変更自体を bolt として回し、次の実案件1件で新担当の品質を検証してから恒久化する。
@@ -118,7 +125,7 @@ agy --mode plan --model gemini-4-hydrogen-high -p "<レビュー依頼>" </dev/n
 
 承認待ち・権限エラーで作業が止まらないよう、Claude Code から呼ぶコマンドは次の形にする。
 権限は **credentials・PII の読み込みと、外部送信・push の可能性があるときだけ確認し、それ以外は
-自動実行**にする([.claude/settings.json](../../settings.json))。調査→要件→クラウドへのデプロイ→検証を
+自動実行**にする([.claude/settings.json](../../../.claude/settings.json))。調査→要件→クラウドへのデプロイ→検証を
 一気に進め、後から人間が確認する運用のため、デプロイ・削除・`sudo` も止めない。
 Bash 全般・どこでもの読み取り・リポジトリとホーム配下と /tmp への書き込みは allow。確認は、
 `git push`・PR のマージ・秘密情報(`.env`・鍵・credentials・`~/.ssh` 等)の読み書きを権限ルールの ask で、
@@ -128,7 +135,7 @@ Bash の表記ゆれ(`git -C <dir> push`・`cat .env`・`curl -d`・`scp host:` 
 
 - **権限のスコープはリストで登録する** — 書き込みは既定でリポジトリ配下(一時ファイルは
   セッションの scratchpad かリポジトリ内の無視済みディレクトリ)。リポジトリ外は、守るものを
-  `.agent/denylist.txt`、書き込みや委譲先に渡すディレクトリを `.agent/allowlist.txt`(`rw`)に
+  `.agents/denylist.txt`、書き込みや委譲先に渡すディレクトリを `.agents/allowlist.txt`(`rw`)に
   登録し、`./tools/dir-access.sh sync` で Claude Code の設定に反映する。リポジトリ外の読み取りは
   denylist に無ければ止めない(Claude Code の `blockReadsOutsideWorkingDirectories` を有効に
   している環境では、allowlist に載せた範囲だけが読める)。
@@ -157,7 +164,7 @@ Bash の表記ゆれ(`git -C <dir> push`・`cat .env`・`curl -d`・`scp host:` 
   出力が空になる。レビュー依頼には「シェルコマンドは使わず、ファイル読み取りツールだけを使う」と書き、
   差分は `docs/work/<topic>/` にファイルとして置いてパスで渡す。
 
-- **Codex へ**: `codex-worker` subagent([.claude/agents/codex-worker.md](../../agents/codex-worker.md))、
+- **Codex へ**: `codex-worker` subagent([.agents/agents/codex-worker.md](../../agents/codex-worker.md))、
   またはレビューなら mcp__codex__codex(read-only)。`model` パラメータにモデル、
   `config` に `model_reasoning_effort` を指定し、非対応エラーなら次点を指定して再試行する。
   画面・画像・スライドの比較チェックは上の `codex exec` の例のように画像を `-i` で渡す(モデルは AGENTS.md の表)。

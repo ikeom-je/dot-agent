@@ -41,8 +41,14 @@ else
   root=$(git rev-parse --show-toplevel 2>/dev/null) || invalid
   worktrees=$(git -c core.quotePath=false worktree list --porcelain 2>/dev/null) || invalid
   main_line=${worktrees%%$'\n'*}
-  terms="${main_line#worktree }/.agent/sensitive-terms.txt"
-  allow="$root/.agent/sensitive-allow.txt"
+  terms="${main_line#worktree }/.agents/sensitive-terms.txt"
+  allow="$root/.agents/sensitive-allow.txt"
+  # 旧パスだけが残っていると語句リストを空として扱い、非公開の語句を見逃すため止める
+  legacy="${main_line#worktree }/.agent/sensitive-terms.txt"
+  if [ -f "$legacy" ] && [ ! -e "$terms" ]; then
+    echo "error: .agent/sensitive-terms.txt を .agents/sensitive-terms.txt に移してください" >&2
+    exit 2
+  fi
 fi
 for list in "$terms" "$allow"; do
   if [ -e "$list" ] || [ -L "$list" ]; then

@@ -266,3 +266,11 @@
   CLI 固有の入口はリンクにする。リンクは生成ツール(`tools/link-agents.sh`)で作って検査し、正式グリーン判定に入れる。
   置き場所を移すときは、旧パスに残る個人ファイルを gitignore に残し、ツールは旧パスだけがあれば止める(空として扱わない)。
 - 反映: AGENTS.md「CLI 別の入口と既定役割」・cli-routing「スキル・エージェント定義の互換性」・`tools/link-agents.sh`(#37)。
+
+## codex exec の -i(画像)は可変長なので、プロンプトは -i より前に置く
+
+- 事実: terra に画像を2枚渡す例 `codex exec ... -i "a.png" -i "b.png" "<観点>"` で、プロンプトまで画像として読まれ
+  「No prompt provided via stdin.」で止まった(make-i-n #26 のレビュー)。`-i <FILE>...` は後ろの引数をすべて取り込む。
+- 知見: 可変長オプションの後ろに位置引数を置かない。プロンプトを先に書き、画像は最後に `-i` で並べる。
+  委譲の例は書いたら一度そのまま実行して確かめる。
+- 反映: cli-routing(`.agents/skills/cli-routing/`)の呼び出し例を修正済み(dot-agent #41 / make-i-n #29)。

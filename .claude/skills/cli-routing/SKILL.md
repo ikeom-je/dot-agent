@@ -28,7 +28,7 @@ DeepSeek Harness 等)が使う場合:
 
 ## 担当の決め方
 
-1. タスクの**能力領域**を特定する(実装/バルク/調査/マルチモーダル/レビュー…)。
+1. タスクの**能力領域**を特定する(実装/バルク/調査/マルチモーダル生成/比較チェック・computer use/レビュー…)。
 2. [AGENTS.md のエージェント編成表](../../../AGENTS.md) でその領域の「担当」を引く
    (担当の定義はあの表が唯一。ここには書かない)。
 3. 下の損益分岐を超えるときだけ委譲する。超えないなら領域に関わらず自分でやる。
@@ -65,7 +65,7 @@ DeepSeek Harness 等)が使う場合:
 委譲先の失敗(空応答・エラー・タイムアウト)への対処:
 
 - 試行は**ひとつの委譲先につき合計 `max_delegation_retries` 回まで**
-  (ティア変更・プロンプト言い換えによる再試行も1回と数える)。
+  (次点モデルへの切り替え・プロンプト言い換えによる再試行も1回と数える)。
 - 上限に達したらその委譲先を諦め、**編成表(AGENTS.md)の「代替」列を左から順に**試す。
   代替経路も同じ上限で数える(失敗し続ける委譲先へのリトライ連打をしない)。
 - **同一委譲先内でも、モデルが非対応・エラー(例: 「要アップグレード」400エラー)なら
@@ -97,15 +97,17 @@ DeepSeek Harness 等)が使う場合:
 呼び出しには [AGENTS.md のモデル割り当て](../../../AGENTS.md) から、規模×役割のモデルと
 effort を明示指定する(未指定だと環境のデフォルトモデルが動き、非対応エラーになることがある)。
 effort の指定先: Claude は `/effort`(ユーザーが決める)、Codex は `model_reasoning_effort`、
-Antigravity はモデルID(`gemini-3.8-flash-high` のように effort を含む。`--effort` と併用すると
+Antigravity はモデルID(`gemini-4-neon-high` のように effort を含む。`--effort` と併用すると
 エラーになる)。subagent・MCP 経由でも同じ値を `model` / `config` に渡す。Bash から
 直接呼ぶ場合(MCP・プラグインが使えないときの経路でもある)の例:
 
 ```bash
 # Codex: 標準入力を閉じる(</dev/null)。閉じないとバックグラウンド実行で入力待ちのまま止まる
 # -c の値は TOML として読めなければ文字列として扱われるので、effort に引用符は要らない
-codex exec -s workspace-write -m gpt-6.1-sol -c model_reasoning_effort=high "<指示>" </dev/null
-codex exec -s read-only -m gpt-6.1-sol -c model_reasoning_effort=medium "<レビュー依頼>" </dev/null
+codex exec -s workspace-write -m gpt-6.2-sol -c model_reasoning_effort=high "<指示>" </dev/null
+codex exec -s read-only -m gpt-6.2-sol -c model_reasoning_effort=medium "<レビュー依頼>" </dev/null
+# 画面・画像・スライドの比較チェックは terra(画像は -i で渡す)
+codex exec -s read-only -m gpt-6.1-terra -c model_reasoning_effort=high -i "before.png" -i "after.png" "<比較の観点>" </dev/null
 # Antigravity: 使えるモデルIDは agy models で確かめる
 # レビューは --mode plan(読み取りはでき、書き込みは承認待ちで実行されない)
 # -p はフラグ列の最後に置く(前に置くと次のフラグをプロンプトとして読む)
@@ -158,12 +160,13 @@ Bash の表記ゆれ(`git -C <dir> push`・`cat .env`・`curl -d`・`scp host:` 
 - **Codex へ**: `codex-worker` subagent([.claude/agents/codex-worker.md](../../agents/codex-worker.md))、
   またはレビューなら mcp__codex__codex(read-only)。`model` パラメータにモデル、
   `config` に `model_reasoning_effort` を指定し、非対応エラーなら次点を指定して再試行する。
+  画面・画像・スライドの比較チェックは上の `codex exec` の例のように画像を `-i` で渡す(モデルは AGENTS.md の表)。
 - **Antigravity へ**: `antigravity:delegate` スキル(または antigravity-delegate subagent)。
   Web調査は `antigravity:research`、クロスレビューは `antigravity:review`。
   `agy-delegate -m <モデルID>` で表のモデルを指定し、失敗時は次点を指定する
   (ティア指定 `--tier` とは別軸)。
-  マルチモーダル(画像生成・検出/比較・スライド生成)も同経路で委譲し、
-  成果物(画像・スライド)は指揮者が実物を開いて検証する。
+  マルチモーダル生成(画像・スライド)も同経路で委譲し、成果物は指揮者が実物を開いて検証する。
+  比較チェック・computer use を Antigravity に回すとき(担当とモデルは AGENTS.md の表)も同じ経路を使う。
 - **レビュアーが複数のとき**(標準規模): 表のレビュアーに1件ずつ順番に依頼し、
   指摘を統合してから採否を判断する(往復数は成果物単位で数える。手順は
   [cross-review](../cross-review/SKILL.md))。

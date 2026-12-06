@@ -26,7 +26,7 @@ description: エージェント編成表(AGENTS.md)の担当割りを見直す�
    検討したい新領域(例: マルチモーダル)があれば加える。
 2. **自己評価の収集(各モデルに同じ質問)** — Codex と Antigravity に
    [cli-routing の「呼び出し方」](../cli-routing/SKILL.md) の手段
-   (mcp__codex__codex / antigravity:delegate)で以下を依頼し、Claude 自身も同じ形式で答える:
+   (`codex exec -s read-only` / antigravity:delegate)で以下を依頼し、Claude 自身も同じ形式で答える:
 
    ```
    以下の能力領域それぞれについて、あなた(<モデル名>)の得意度を 強/中/弱 で自己評価し、

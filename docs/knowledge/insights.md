@@ -274,3 +274,12 @@
 - 知見: 可変長オプションの後ろに位置引数を置かない。プロンプトを先に書き、画像は最後に `-i` で並べる。
   委譲の例は書いたら一度そのまま実行して確かめる。
 - 反映: cli-routing(`.agents/skills/cli-routing/`)の呼び出し例を修正済み(dot-agent #41 / make-i-n #29)。
+## Codex への委譲は MCP ではなく `codex exec` で行い、出力をパイプで切らない
+
+- 事実(2026-12、#39): codex-cli 0.174.0 で `codex mcp-server` が無くなり、ユーザー設定の MCP サーバー `codex` が
+  接続に失敗して、MCP ツールだけを持つ codex-worker が動かなくなった(シェルスクリプトのスキルや `codex exec` は無事)。
+  `codex exec` は出力の先頭に `session id:` を出し、`codex exec resume <ID> "<追加の依頼>"` で同じ文脈のまま続けられる。
+  codex-worker が出力を `head` にパイプすると、パイプが閉じた時点で Codex が作業の途中で止まった。
+- 知見: CLI の外部連携(MCP サーバーなど)は CLI の更新で予告なく消えるので、委譲は安定した CLI の非対話モードを
+  基本にする。モデルと effort は毎回引数で渡し、長い出力は `-o <ファイル>` で受けて途中で切らない。
+- 反映: codex-worker・cli-routing・cross-review・roster-review(#39)。

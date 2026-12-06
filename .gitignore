@@ -31,6 +31,9 @@ target/
 # ローカル設定・ハーネスの一時ファイル(個人環境のみ)
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
+.agents/allowlist.txt
+.agents/sensitive-terms.txt
+# 旧パス(移行前のクローンに残る個人ファイルを誤ってコミットしないため残す)
 .agent/allowlist.txt
 .agent/sensitive-terms.txt
 .claude/dir-access.managed.json

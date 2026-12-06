@@ -233,8 +233,8 @@ git add file
 git -c user.name=test -c user.email=test@example.com commit -qm change
 run scan --diff HEAD~1
 assert "diff はコミット済み変更を含む" 1 "$CODE" "$OUT" 'file:2: GITHUB_TOKEN (len=40)'
-mkdir -p .agent
-printf '%s\n' "$term" > .agent/sensitive-terms.txt
+mkdir -p .agents
+printf '%s\n' "$term" > .agents/sensitive-terms.txt
 git worktree add -q "$TEST_ROOT/linked" -b linked
 printf '%s\n' "$term" > "$TEST_ROOT/linked/input"
 cd "$TEST_ROOT/linked" || exit 1
@@ -338,5 +338,13 @@ printf '%s\n' "$aws" > "$TEST_ROOT/env=prod.txt"
 (cd "$TEST_ROOT" && /bin/bash "$SCRIPT" scan env=prod.txt < /dev/null > /dev/null 2>&1); assert "= を含むファイル名もファイルとして検査" 1 "$?" ''
 (cd "$TEST_ROOT" && /bin/bash "$SCRIPT" sanitize --in-place env=prod.txt < /dev/null 2>/dev/null)
 [ -s "$TEST_ROOT/env=prod.txt" ] && grep -q 'REDACTED:AWS_KEY' "$TEST_ROOT/env=prod.txt"; assert "= を含むファイル名を壊さず置換" 0 "$?" ''
+
+legacy="$TEST_ROOT/legacy"
+git init -q -b main "$legacy"
+mkdir -p "$legacy/.agent"; printf 'zq''x\n' > "$legacy/.agent/sensitive-terms.txt"
+printf 'x\n' > "$legacy/f"
+OUT="$(cd "$legacy" && unset SCAN_SENSITIVE_DIR && /bin/bash "$SCRIPT" scan f 2>&1)"; CODE=$?
+assert "旧パスの語句リストだけがあると止める" 2 "$CODE" "$OUT" '.agents/sensitive-terms.txt'
+cd "$TEST_ROOT" || exit 1
 
 [ "$FAILED" -eq 0 ] && echo 'ALL TESTS PASSED' || { echo 'TESTS FAILED'; exit 1; }

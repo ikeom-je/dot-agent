@@ -105,8 +105,8 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 effort を明示指定する(未指定だと環境のデフォルトモデルが動き、非対応エラーになることがある)。
 effort の指定先: Claude は `/effort`(ユーザーが決める)、Codex は `model_reasoning_effort`、
 Antigravity はモデルID(`gemini-4-neon-high` のように effort を含む。`--effort` と併用すると
-エラーになる)。subagent・MCP 経由でも同じ値を `model` / `config` に渡す。Bash から
-直接呼ぶ場合(MCP・プラグインが使えないときの経路でもある)の例:
+エラーになる)。codex-worker subagent にはプロンプトでモデルと effort を渡し、subagent が下の `codex exec` に
+書き写す。Bash から直接呼ぶ場合の例:
 
 ```bash
 # Codex: 標準入力を閉じる(</dev/null)。閉じないとバックグラウンド実行で入力待ちのまま止まる
@@ -146,7 +146,7 @@ Bash の表記ゆれ(`git -C <dir> push`・`cat .env`・`curl -d`・`scp host:` 
     (`deny` なら扱わない、`none` なら allowlist に無い)。
   - Codex・agy にリポジトリ外を扱わせるときは Bash 経路で呼び、`./tools/dir-access.sh args codex`
     (`-s workspace-write` の委譲用。rw のみ)/ `args agy` の出力を引数としてそのまま書き写す
-    (`$(...)` で埋め込まない — 確認待ちになる)。MCP・subagent 経由では `--add-dir` を渡せない。
+    (`$(...)` で埋め込まない — 確認待ちになる)。codex-worker も Bash で `codex exec` を呼ぶので、同じ引数を渡せる。
 - **ファイルの中身は Read ツールで読む** — 差分の表示が短く、秘密情報の ask も効く(シェルでは
   フックの文字列判定だけになる)。
 - **削除は止めない** — 一時ファイルは scratchpad に置く。worktree の片付けは `git worktree remove` を使う
@@ -165,9 +165,10 @@ Bash の表記ゆれ(`git -C <dir> push`・`cat .env`・`curl -d`・`scp host:` 
   出力が空になる。レビュー依頼には「シェルコマンドは使わず、ファイル読み取りツールだけを使う」と書き、
   差分は `docs/work/<topic>/` にファイルとして置いてパスで渡す。
 
-- **Codex へ**: `codex-worker` subagent([.agents/agents/codex-worker.md](../../agents/codex-worker.md))、
-  またはレビューなら mcp__codex__codex(read-only)。`model` パラメータにモデル、
-  `config` に `model_reasoning_effort` を指定し、非対応エラーなら次点を指定して再試行する。
+- **Codex へ**: `codex-worker` subagent([.agents/agents/codex-worker.md](../../agents/codex-worker.md)。
+  プロンプトにモデルと effort を必ず書く)、またはレビューなら上の `codex exec -s read-only` を直接実行する。
+  `-m` にモデル、`-c model_reasoning_effort=` に effort を指定し、非対応エラーなら次点を指定して再試行する。
+  MCP(`codex mcp-server`)は codex-cli 0.174.0 で無くなったので使わない。
   画面・画像・スライドの比較チェックは上の `codex exec` の例のように画像を `-i` で渡す(モデルは AGENTS.md の表)。
 - **Antigravity へ**: `antigravity:delegate` スキル(または antigravity-delegate subagent)。
   Web調査は `antigravity:research`、クロスレビューは `antigravity:review`。
@@ -196,8 +197,8 @@ MCP・プラグイン・subagent 機構が無い環境では、対象CLIのヘ�
 - 指示の型: 「まず AGENTS.md を読み、次に <エージェント定義のパス> の本文を役割として、
   <spec/plan のパス> のタスクを実行し、ダイジェスト(変更ファイル一覧・要約・実行した
   検証と結果・未解決事項)だけを出力せよ」。
-- ヘッドレス実行は1呼び出し=1往復。継続スレッドが無いため、**再依頼(レビューの2往復目
-  など)は新規呼び出しに前回の指摘・修正内容を引用して行う**。cross-review の
-  「同一スレッドで再依頼」はスレッド機能がある経路(MCP等)のみの規定であり、
-  往復回数の上限(`max_review_rounds` 等)は経路に関わらず同一に適用する。
+- ヘッドレス実行は1呼び出し=1往復。セッションを再開できる CLI(Codex の `codex exec resume <session id>`)は
+  cross-review の「同一スレッドで再依頼」をそれで行う。再開できない CLI では、**再依頼(レビューの2往復目
+  など)は新規呼び出しに前回の指摘・修正内容を引用して行う**。往復回数の上限(`max_review_rounds` 等)は
+  経路に関わらず同一に適用する。
 - 委譲・検証・採否の**規律(必須3点・フォールバック・グリーン判定)は経路に関わらず同一**。

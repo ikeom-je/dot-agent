@@ -1,12 +1,36 @@
 # AGENTS.md — 全エージェント共通コンテキスト(単一ソース)
 
-このファイルが唯一の常時コンテキスト。CLAUDE.md / GEMINI.md は参照+既定役割の宣言のみ。
+このファイルが唯一の常時コンテキスト。CLAUDE.md / GEMINI.md はこのファイルへのシンボリックリンク(中身は同じ)。
 プロジェクト固有情報は末尾の「プロジェクト固有」に書く。
 
 dot-agent は、指揮者(オーケストレーター)と奏者(worker)が、企画から設計・実装・
 テスト・リリースまでを **bolt** という小さなサイクルで回すテンプレートフレームワーク。
 対応CLI: Claude Code / Codex / Antigravity(agy)/ DeepSeek Harness(dsh)。どのCLIも起点は
-このファイル(CLI ごとの読み方・呼び出し方は [cli-routing](.claude/skills/cli-routing/SKILL.md))。
+このファイル(CLI ごとの読み方・呼び出し方は [cli-routing](.agents/skills/cli-routing/SKILL.md))。
+
+## CLI 別の入口と既定役割
+
+スキル・エージェント定義の正本は CLI に依存しない `.agents/` にある(各 CLI の見つけ方は
+[cli-routing](.agents/skills/cli-routing/SKILL.md) の「スキル・エージェント定義の互換性」)。
+
+| CLI | このファイルの読み方 | 既定役割 |
+|---|---|---|
+| Claude Code | `CLAUDE.md`(リンク) | 指揮者 |
+| Codex | `AGENTS.md` | 奏者 |
+| Antigravity(agy) | `AGENTS.md`・`GEMINI.md`(リンク。同じ実体は1回だけ読む) | 奏者 |
+| DeepSeek Harness など | `AGENTS.md`(読まない CLI では起動時に読ませる) | 奏者 |
+
+- 役割は下の編成表で特定する。subagent・委譲先として起動されたときは、エージェント定義と委譲プロンプトの役割が
+  この既定より優先する(例: Claude Code 内の cross-reviewer は奏者)。
+- **指揮者のとき**: 新しいトピックは `bolt` スキルで始める。規模(標準/軽量修正)を判定して intent.md に書き、委譲時は
+  「モデル割り当て」のモデルと effort を明示する。自分のモデルと effort が表と違えば人間に変更を依頼する
+  (Claude Code では `/model`・`/effort`。スラッシュコマンドは自分では実行できない)。委譲は cli-routing に従い、
+  迷ったら自分でやる。subagent・委譲先の自己申告 GREEN は使わず、グリーン判定は自分でクリーンな状態で実行する。
+  レビュー指摘の採否は自分で検証して決め、盲目的に全反映しない。
+- **奏者のとき**: 渡された spec / plan の範囲でのみ作業し、結果はダイジェストで返す(cli-routing「役割の責務」)。
+  範囲外の変更(ついでのリファクタ・依存やテスト環境の書き換え)はしない。GREEN を断定報告しない。
+  Web 調査には出典 URL を添える。一次レビューでは指摘リストだけを返し、採否は判断しない。
+- 指揮者を Claude Code 以外が担う編成では、そのエージェントが上の「指揮者のとき」に従う。
 
 ## 原則(常時前提)
 
@@ -23,11 +47,11 @@ dot-agent は、指揮者(オーケストレーター)と奏者(worker)が、企
 
 担当はこの表だけで定義し、他の doc は領域名で参照する。各エージェントは起動時に
 この表で自分の役割(指揮者/奏者)を特定して振る舞う(責務の詳細と、Claude Code 以外から
-スキル・エージェント定義を使う方法は [cli-routing](.claude/skills/cli-routing/SKILL.md))。
+スキル・エージェント定義を使う方法は [cli-routing](.agents/skills/cli-routing/SKILL.md))。
 
 **指揮者の責務(判断・検証・グリーン判定・レビュー最終採否)は委譲不可。**
 担い手の既定は Claude Code。契約・環境の制約時のみ交代可(編成変更手順+実案件1件で検証)。
-見直し案は [roster-review](.claude/skills/roster-review/SKILL.md) で作り、人間が決める。
+見直し案は [roster-review](.agents/skills/roster-review/SKILL.md) で作り、人間が決める。
 
 | 能力領域 | 担当 | 代替(左から順に試す) | 変更の目安 |
 |---|---|---|---|
@@ -46,7 +70,7 @@ dot-agent は、指揮者(オーケストレーター)と奏者(worker)が、企
 規模は指揮者が bolt 開始時に判定し、intent.md に `規模: 標準` / `規模: 軽量修正` と1行書く。
 どちらの規模でも**最終レビューと判断は指揮者**が行う。表記は「モデルID(effort)」で、
 Antigravity はモデルID自体に effort を含む(`agy models` で一覧)。呼び出し方は
-[cli-routing](.claude/skills/cli-routing/SKILL.md)。
+[cli-routing](.agents/skills/cli-routing/SKILL.md)。
 
 | 役割 | 標準(計画・設計・複雑な実装) | 軽量修正 |
 |---|---|---|
@@ -86,7 +110,7 @@ Antigravity はモデルID自体に effort を含む(`agy models` で一覧)。�
 | `max_review_rounds` | 2 | 成果物1つあたりのレビュー往復上限([review.md](docs/process/review.md)) | 品質重視なら 3、試作なら 1 |
 | `review_gate_phases` | all | 相互レビュー必須の成果物フェーズ([lifecycle.md](docs/process/lifecycle.md) の番号): `all`=1〜8 / `spec以降`=6〜8 / `コードのみ`=8 | 試作は緩めてよい |
 | `max_phase_bounce` | 2 | 隣接フェーズ間の往復上限([lifecycle.md](docs/process/lifecycle.md)) | 探索的なら 3、定型なら 1 |
-| `max_delegation_retries` | 3 | 委譲先1つあたりの合計試行回数(初回含む)。超えたら代替へ([cli-routing](.claude/skills/cli-routing/SKILL.md)) | 不安定な委譲先なら 2 |
+| `max_delegation_retries` | 3 | 委譲先1つあたりの合計試行回数(初回含む)。超えたら代替へ([cli-routing](.agents/skills/cli-routing/SKILL.md)) | 不安定な委譲先なら 2 |
 | `bolt_max_size` | 1セッション | 1 bolt の上限サイズ。超える見込みなら分割 | 分割不能な作業のみ緩める |
 | `escalation_to` | 人間 | 打ち切り・GO判断のエスカレーション先 | チームでは担当者名を書く |
 
@@ -96,29 +120,29 @@ Antigravity はモデルID自体に effort を含む(`agy models` で一覧)。�
 - intent.md に無い変更を diff に混ぜる(発見したら分割)
 - テストを弱める修正(skip・アサーション緩和・無断モック化・環境の書き換え)で通す
 - 秘密情報(.env・鍵・トークン・顧客データ)を読む・コミットする・成果物や委譲プロンプトに貼る
-- `.agent/denylist.txt` のパスを読む・書く(どの CLI・シェル経由でも。判定は `tools/dir-access.sh allowed`)
+- `.agents/denylist.txt` のパスを読む・書く(どの CLI・シェル経由でも。判定は `tools/dir-access.sh allowed`)
 - 外部スキル・エージェント定義を、検査(skill-scanner)と人間の承認なしに導入する
-  ([skill-install](.claude/skills/skill-install/SKILL.md))
+  ([skill-install](.agents/skills/skill-install/SKILL.md))
 
 ## 参照ドキュメント(該当作業時に読む)
 
 | いつ読むか | ドキュメント |
 |---|---|
-| bolt を開始・再開するとき | [.claude/skills/bolt/SKILL.md](.claude/skills/bolt/SKILL.md) |
+| bolt を開始・再開するとき | [.agents/skills/bolt/SKILL.md](.agents/skills/bolt/SKILL.md) |
 | プロセス全体・フェーズ判定 | [docs/process/lifecycle.md](docs/process/lifecycle.md) |
 | 案件に合わせてワークフローを選ぶ | [docs/process/workflows.md](docs/process/workflows.md) |
-| 委譲・CLI 使い分け・役割の責務 | [.claude/skills/cli-routing/SKILL.md](.claude/skills/cli-routing/SKILL.md) |
-| コマンドを書く前(承認待ち・権限エラーで止めない書き方。リポジトリ外の権限スコープは `.agent/denylist.txt` / `allowlist.txt` で登録) | [cli-routing](.claude/skills/cli-routing/SKILL.md) の「権限で止まらないコマンドの書き方」 |
-| コミット・push・PR・公開・委譲プロンプトなど外に出す前(PII・credentials・非公開情報の検出とサニタイズ) | [.claude/skills/sanitize/SKILL.md](.claude/skills/sanitize/SKILL.md) |
+| 委譲・CLI 使い分け・役割の責務 | [.agents/skills/cli-routing/SKILL.md](.agents/skills/cli-routing/SKILL.md) |
+| コマンドを書く前(承認待ち・権限エラーで止めない書き方。リポジトリ外の権限スコープは `.agents/denylist.txt` / `allowlist.txt` で登録) | [cli-routing](.agents/skills/cli-routing/SKILL.md) の「権限で止まらないコマンドの書き方」 |
+| コミット・push・PR・公開・委譲プロンプトなど外に出す前(PII・credentials・非公開情報の検出とサニタイズ) | [.agents/skills/sanitize/SKILL.md](.agents/skills/sanitize/SKILL.md) |
 | 各CLIのベストプラクティス | [docs/process/cli-best-practices.md](docs/process/cli-best-practices.md) |
-| 編成の見直し案を作る | [.claude/skills/roster-review/SKILL.md](.claude/skills/roster-review/SKILL.md) |
-| 外部スキルを探す・導入する | [.claude/skills/skill-install/SKILL.md](.claude/skills/skill-install/SKILL.md) |
+| 編成の見直し案を作る | [.agents/skills/roster-review/SKILL.md](.agents/skills/roster-review/SKILL.md) |
+| 外部スキルを探す・導入する | [.agents/skills/skill-install/SKILL.md](.agents/skills/skill-install/SKILL.md) |
 | issue・ブランチ・worktree・merge | [docs/process/git.md](docs/process/git.md) |
 | 知見を記録する・思い出す | [docs/knowledge/README.md](docs/knowledge/README.md)(dump 機構・3層探索モデル)+ [insights.md](docs/knowledge/insights.md)。検索は `tools/search-knowledge.sh <キーワード>` |
 | リリース(タグ・ノート・GO判定) | [docs/process/release.md](docs/process/release.md) |
 | テストループ | [docs/process/test.md](docs/process/test.md) |
-| レビュー | [docs/process/review.md](docs/process/review.md)(運用)+ [cross-review](.claude/skills/cross-review/SKILL.md)(手順) |
-| PRFAQ / UX調査 / ユーザーストーリー / UX設計 | [.claude/skills/prfaq/](.claude/skills/prfaq/SKILL.md) / [ux-research/](.claude/skills/ux-research/SKILL.md) / [user-story/](.claude/skills/user-story/SKILL.md) / [ux-design/](.claude/skills/ux-design/SKILL.md) |
+| レビュー | [docs/process/review.md](docs/process/review.md)(運用)+ [cross-review](.agents/skills/cross-review/SKILL.md)(手順) |
+| PRFAQ / UX調査 / ユーザーストーリー / UX設計 | [.agents/skills/prfaq/](.agents/skills/prfaq/SKILL.md) / [ux-research/](.agents/skills/ux-research/SKILL.md) / [user-story/](.agents/skills/user-story/SKILL.md) / [ux-design/](.agents/skills/ux-design/SKILL.md) |
 | 成果物テンプレート | [docs/work/README.md](docs/work/README.md) / [docs/product/templates/](docs/product/templates/) / [docs/design/templates/](docs/design/templates/) |
 
 ## 記述言語
@@ -134,6 +158,6 @@ Antigravity はモデルID自体に effort を含む(`agy models` で一覧)。�
 -->
 
 - ドキュメント検証(このリポジトリの正式グリーン判定):
-  `./tools/check-links.sh && ./tools/test-check-links.sh`
+  `./tools/check-links.sh && ./tools/test-check-links.sh && ./tools/link-agents.sh check`
 - 運用は issue ベース(1 bolt = 1 issue、[git.md](docs/process/git.md))。日付ベースの
   ドキュメントは作らない(記録は issue / PR、知見は [docs/knowledge/](docs/knowledge/README.md))

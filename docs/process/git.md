@@ -24,12 +24,12 @@
   - リポジトリ外に置かない: どの CLI でも作業ディレクトリの外になり、サンドボックスや
     権限設定で毎回の承認や拒否が起きる。`.claude/` 配下にも置かない(Claude Code 以外の
     CLI も同じ worktree を使う)。
-    (作業場所の規約であり、リポジトリ外の参照の許可は別。`.agent/allowlist.txt` で指定する —
-    [cli-routing](../../.claude/skills/cli-routing/SKILL.md) の「権限で止まらないコマンドの書き方」)
+    (作業場所の規約であり、リポジトリ外の参照の許可は別。`.agents/allowlist.txt` で指定する —
+    [cli-routing](../../.agents/skills/cli-routing/SKILL.md) の「権限で止まらないコマンドの書き方」)
   - `.worktree/` は Git の追跡から外す(テンプレートの .gitignore に記載済み。無い
     プロジェクトでは new-bolt.sh が `.git/info/exclude` に追記する)。
   - gitignore 済みの個人ファイル(`.env`・`.env.*`・`.claude/settings.local.json`・
-    `.agent/allowlist.txt`)は worktree に引き継がれないため、`tools/new-bolt.sh` がメイン側への
+    `.agents/allowlist.txt`)は worktree に引き継がれないため、`tools/new-bolt.sh` がメイン側への
     シンボリックリンクを作る(コピーしない — 秘密情報の複製と更新のずれを防ぐ)。これで実行・検証・
     修正・commit・PR を worktree の中だけで完結させる。`.env` はプログラムが読むためのもので、
     エージェントは中身を読まない(deny はリンク経由のパスにも効く)。
@@ -39,7 +39,7 @@
 ## コミット規約
 
 - **コミット前に `./tools/scan-sensitive.sh scan --staged` を実行する**(PII・credentials・非公開情報の混入を防ぐ。
-  [sanitize](../../.claude/skills/sanitize/SKILL.md))。
+  [sanitize](../../.agents/skills/sanitize/SKILL.md))。
 - **検証済みの単位でのみコミットする**。「動くか未確認だがとりあえず保存」のコミットはしない
   (途中保存が必要なら `git stash` を使う)。
 - メッセージは conventional commits(`feat:` `fix:` `docs:` `refactor:` `test:` `chore:`)。

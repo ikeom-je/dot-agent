@@ -36,7 +36,7 @@ https://note.com/hataraiku/n/n70ca8c2e217a (2026-07-25取得)+
   [.claude/output-styles/fable-mode.md](../../.claude/output-styles/fable-mode.md) に
   結論先行・境界意識(状態変更前の証拠確認)・即行動(承認ゲートは除く)を収録した。
   有効化は `/config` でのオプトイン(settings.json での既定化はしていない)。
-- **サブエージェントは継承しない**(fork は例外)。`.claude/agents/` 配下の Claude 実行の
+- **サブエージェントは継承しない**(fork は例外)。`.agents/agents/` 配下の Claude 実行の
   subagent には別途最小限の出力規約を書く必要がある(cross-reviewer / ux-researcher に反映)。
 - **effort レベルは `/effort` または `/model` で調整可能**(公式確認済み)。設計判断・
   レビューなど精度が要る局面で引き上げる。「Fable5 の低effort ≒ 旧モデルの高effort」の
@@ -50,15 +50,15 @@ https://note.com/hataraiku/n/n70ca8c2e217a (2026-07-25取得)+
 |---|---|
 | **コンテキストウィンドウが最重要リソース**。満杯になるほど性能低下 | bolt を `bolt_max_size` に収める・無関係なタスクを混ぜない(1 bolt = 1 トピック)。話題が変わったら bolt を閉じて新セッション+新 bolt |
 | **判断に任せる>硬いルール**(Claude 5世代)。矛盾する指示を置かない | AGENTS.md/CLAUDE.mdの禁止事項は安全・プロセス上必須のガードレールのみに絞る(検証していないコミット・秘密情報の取り扱い等)。スタイルの好みのような判断で足りる領域は「〜に従う」より「〜を判断する」と書く |
-| ツール/スキル説明は使用例の羅列よりパラメータ構造の明確さ(Claude 5世代) | skill frontmatterの`description`は「いつ使うか」を1文で明確に。エージェント定義(`.claude/agents/`)も長い使用例より役割・入出力の構造を優先 |
-| 調査・大量読みはサブエージェントに分離し、本体のコンテキストを守る | [cli-routing](../../.claude/skills/cli-routing/SKILL.md) の委譲(ダイジェストで受ける)。調査系は編成表の担当へ |
+| ツール/スキル説明は使用例の羅列よりパラメータ構造の明確さ(Claude 5世代) | skill frontmatterの`description`は「いつ使うか」を1文で明確に。エージェント定義(`.agents/agents/`)も長い使用例より役割・入出力の構造を優先 |
+| 調査・大量読みはサブエージェントに分離し、本体のコンテキストを守る | [cli-routing](../../.agents/skills/cli-routing/SKILL.md) の委譲(ダイジェストで受ける)。調査系は編成表の担当へ |
 | **検証手段を与える**(pass/fail を返すチェック)。成功の主張ではなく証拠を出させる | AGENTS.md プロジェクト固有欄の正式テストコマンド=グリーン判定。証拠は PR 本文に記録([test.md](test.md)) |
 | **探索→計画→実装→コミット**。ただし小さく明確な修正は計画を省略 | lifecycle のフェーズ(spec→plan→実装)がこの型。省略判断は [workflows.md](workflows.md) のプロファイルと lifecycle の省略ルール |
 | プロンプトは具体的に: ファイル・制約・既存パターンを指す | 委譲の必須3点(spec/plan のパスと完了条件を書面で渡す) |
 | **CLAUDE.md は短く**、広く適用されるもののみ。ドメイン知識はスキルへ。「削るとClaudeが間違えるか?」で査定 | AGENTS.md 単一ソース+「該当作業時に読む」参照表の設計根拠。AGENTS.md が肥大化したらこの基準で削る bolt を回す |
 | 権限は credentials・PII と外部送信・push だけ確認し、それ以外は自動実行 | `.claude/settings.json` + `tools/guard-bash.sh`(PreToolUse フック) |
 | 2回修正して直らないコンテキストは汚れている。クリアしてより良いプロンプトで再開 | `max_fix_loops` の思想と同じ。打ち切り時は issue に記録してエスカレーション |
-| 新しいコンテキストのレビュアー(Writer/Reviewer 分離・敵対的レビュー)。ただし指摘の全採用は過剰設計を生む | [cross-review](../../.claude/skills/cross-review/SKILL.md) の別モデル原則+指揮者の採否判断(盲目的全反映の禁止) |
+| 新しいコンテキストのレビュアー(Writer/Reviewer 分離・敵対的レビュー)。ただし指摘の全採用は過剰設計を生む | [cross-review](../../.agents/skills/cross-review/SKILL.md) の別モデル原則+指揮者の採否判断(盲目的全反映の禁止) |
 | 大きい機能は先にインタビューさせて仕様化し、実装は新セッションで | 上流フェーズ(prfaq/spec)で人間に問いを立てる運用。仕様は自己完結(関連ファイル・非スコープ・検証手順)にする |
 | ヘッドレス `claude -p` で自動化・ファンアウト。`--allowedTools` でスコープ制限 | cli-routing の汎用経路。無人実行ほど権限を絞る |
 

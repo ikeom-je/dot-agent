@@ -222,7 +222,7 @@
   判断した(#29)。共有設定の `Read(**/.env)` のような deny は現在の作業ディレクトリ起点なので、
   `additionalDirectories` で足したディレクトリには効かない。Claude の Read/Edit の deny は
   Bash(`cat`・`grep`)と委譲 CLI には効かない。`mv` には対話確認のエイリアスがあった。
-- 知見: 読み取りは既定で止めず、守るものを `.agent/denylist.txt` に登録して
+- 知見: 読み取りは既定で止めず、守るものを `.agents/denylist.txt` に登録して
   `tools/dir-access.sh sync` で絶対パスの deny にする方が、確認を減らしつつ守れる。確認は
   critical な操作(push・マージ・sudo・秘密情報)だけに残す。gitignore 済みの個人ファイル
   (`.env`・`settings.local.json`・`allowlist.txt`)は worktree へシンボリックリンクし、作業を worktree で
@@ -252,4 +252,17 @@
 - 知見: 検出結果は種類と長さだけを出し、値は一部も出さない。検出例はテスト内で短い断片に分けて組み立て、
   リポジトリ自体のスキャンを成功基準に入れる。除外(allow)は検出した値と照合し、行全体や後続行に波及させない。
   正規表現で拾えない会社名・個人名は登録語句(gitignore)と指揮者の目視で補う。
-- 反映: `tools/scan-sensitive.sh`・`.claude/skills/sanitize/`・bolt のチェックリスト・git.md に反映済み(#34)。
+- 反映: `tools/scan-sensitive.sh`・`.agents/skills/sanitize/`・bolt のチェックリスト・git.md に反映済み(#34)。
+
+## 複数 CLI で共有するスキルは `.agents/` を正本にし、Claude Code にはリンクで見せる
+
+- 事実(2026-12、#37): Codex と Antigravity はリポジトリの `.agents/skills/*/SKILL.md` を自動発見し、AGENTS.md を読む。
+  Claude Code は `.claude/skills/<name>`(ディレクトリリンク)・`.claude/agents/<name>.md`(ファイルリンク)・
+  CLAUDE.md→AGENTS.md のリンクを認識する(3つとも `claude -p`・`codex exec`・`agy -p` で確認)。agy はリンクの
+  GEMINI.md と AGENTS.md を同じ実体として1回だけ読む。agy は `.agent/`・`_agents/`・`_agent/` も
+  カスタマイズルートとして探すため、別用途で `.agent/` を使うと紛らわしい。`.agents/rules/` は agy しか読まない。
+  未信頼のディレクトリでは `claude -p` が CLAUDE.md を読まないので、読み込みの確認は信頼済みの作業ツリーで行う。
+- 知見: 全 CLI に効くのは AGENTS.md とスキルだけなので、CLI 別のルール置き場は使わず、正本を `.agents/` に置いて
+  CLI 固有の入口はリンクにする。リンクは生成ツール(`tools/link-agents.sh`)で作って検査し、正式グリーン判定に入れる。
+  置き場所を移すときは、旧パスに残る個人ファイルを gitignore に残し、ツールは旧パスだけがあれば止める(空として扱わない)。
+- 反映: AGENTS.md「CLI 別の入口と既定役割」・cli-routing「スキル・エージェント定義の互換性」・`tools/link-agents.sh`(#37)。

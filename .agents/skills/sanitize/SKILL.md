@@ -24,13 +24,13 @@ description: コミット・push・PR・issue の作成、成果物の公開(art
    出る。値そのものは出力されない。
 2. **判定** — 検出を1件ずつ開いて、本物か誤検知かを決める。**誤検知の除外を先に済ませる**
    (除外前に `sanitize --in-place` を実行すると、誤検知の箇所まで置き換わって本文が壊れる)。
-   - 誤検知: 値の形が決まっているものは `.agent/sensitive-allow.txt` に ERE を1行足す。その行だけの例外なら
+   - 誤検知: 値の形が決まっているものは `.agents/sensitive-allow.txt` に ERE を1行足す。その行だけの例外なら
      行に `sensitive-scan:allow` を書く。除外を足した理由はコミットログに書く。
    - 本物: 値を消すか環境変数・プレースホルダーに置き換える。まとめて置換するなら、誤検知を除外した後に
      `./tools/scan-sensitive.sh sanitize --in-place <ファイル>`(`[REDACTED:<種類>]` になる)。
 3. **文脈の確認** — 正規表現では、会社名・顧客名・個人名・社内の事情・未公開の数値や計画は拾えない。
    差分と本文を読み、public にすべきでないものが無いかを指揮者が確かめる。繰り返し出る語句は
-   `.agent/sensitive-terms.txt` に登録する(個人用・gitignore 済み。書式例は `.agent/sensitive-terms.example.txt`。
+   `.agents/sensitive-terms.txt` に登録する(個人用・gitignore 済み。書式例は `.agents/sensitive-terms.example.txt`。
    worktree には `tools/new-bolt.sh` がリンクする)。
 4. **再スキャン** — 検出ゼロ(またはすべて判定済み)になるまで 1〜3 を繰り返す。
 5. **既に外に出たもの** — push・公開済みの credentials は、置換しても履歴や複製に残る。値を貼り直さずに、
@@ -47,6 +47,6 @@ description: コミット・push・PR・issue の作成、成果物の公開(art
   代入、URL に埋め込んだパスワード
 - PII: メールアドレス(example ドメイン等は除く)、日本の電話番号、クレジットカード番号(Luhn 検査)、
   マイナンバー(文脈語がある行のみ)、公開 IPv4 アドレス
-- 登録語句: `.agent/sensitive-terms.txt` の会社名・顧客名・個人名・社内コード名・社内ドメイン
+- 登録語句: `.agents/sensitive-terms.txt` の会社名・顧客名・個人名・社内コード名・社内ドメイン
 
 詳細な規則はスクリプトのテスト(`tools/test-scan-sensitive.sh`)が正。

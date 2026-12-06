@@ -54,6 +54,8 @@ bolt は「1トピックを `bolt_max_size` の範囲で収束させる」作業
 - [ ] クロスモデルレビューが収束した([docs/process/review.md](../../../docs/process/review.md))
 - [ ] 検証記録(何をどう確認したか・レビュー採否・未解決事項)を PR 本文に書いた
       (ローカル運用では merge コミット本文)
+- [ ] PR 作成前に `./tools/scan-sensitive.sh scan --diff main` を実行し、検出ゼロ(またはすべて判定済み)を
+      確認した([sanitize](../sanitize/SKILL.md))
 - [ ] knowledge dump をした([docs/knowledge/](../../../docs/knowledge/README.md)。
       知見が無ければ PR 本文に「なし」と1行)
 - [ ] `docs/work/<topic>/` を削除した(恒久成果物は docs/design/ 等へ移してから —

@@ -57,6 +57,9 @@ DeepSeek Harness 等)が使う場合:
 3. **検証は指揮者が行う** — subagent の自己申告 GREEN を信じない。
    [docs/process/test.md](../../../docs/process/test.md) に従い、クリーン状態で自分で実行して判定する。
 
+委譲プロンプトに書面以外の本文(ログ・データの抜粋など)を含めるときは、ファイルに書いて
+`./tools/scan-sensitive.sh scan <ファイル>` を通してから渡す([sanitize](../sanitize/SKILL.md))。
+
 ## 委譲失敗時のフォールバック
 
 委譲先の失敗(空応答・エラー・タイムアウト)への対処:

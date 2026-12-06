@@ -38,6 +38,8 @@
 
 ## コミット規約
 
+- **コミット前に `./tools/scan-sensitive.sh scan --staged` を実行する**(PII・credentials・非公開情報の混入を防ぐ。
+  [sanitize](../../.claude/skills/sanitize/SKILL.md))。
 - **検証済みの単位でのみコミットする**。「動くか未確認だがとりあえず保存」のコミットはしない
   (途中保存が必要なら `git stash` を使う)。
 - メッセージは conventional commits(`feat:` `fix:` `docs:` `refactor:` `test:` `chore:`)。

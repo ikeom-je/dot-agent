@@ -32,4 +32,5 @@ target/
 .claude/settings.local.json
 .claude/scheduled_tasks.lock
 .agent/allowlist.txt
+.agent/sensitive-terms.txt
 .claude/dir-access.managed.json

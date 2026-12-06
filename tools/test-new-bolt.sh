@@ -167,4 +167,22 @@ assert "サブディレクトリから実行して exit 0" 0 "$code" "$out"
 [ -L "$t/repo/.worktree/g-topic/.env.local" ] && echo "PASS: 実行場所に関わらず .env.local をリンク" || { echo "FAIL: .env.local がリンクされていない"; FAILED=1; }
 rm -rf "$t"
 
+t=$(mktemp -d); make_fixture_repo "$t/repo"
+printf '.agent/sensitive-terms.txt\n' > "$t/repo/.gitignore"
+t=$(cd "$t" && pwd -P)
+git -C "$t/repo" add -A && git -C "$t/repo" -c user.email=t@t -c user.name=t commit -q -m ignore
+mkdir -p "$t/repo/.agent"
+printf '%s\n' 'fixture-term' > "$t/repo/.agent/sensitive-terms.txt"
+out=$(cd "$t/repo" && NEW_BOLT_NO_GH=1 "$SCRIPT" sensitive-topic 2>&1); code=$?
+assert "登録語句ありで exit 0" 0 "$code" "$out"
+wt="$t/repo/.worktree/sensitive-topic"
+[ -L "$wt/.agent/sensitive-terms.txt" ] && [ "$(readlink "$wt/.agent/sensitive-terms.txt")" = "$t/repo/.agent/sensitive-terms.txt" ]
+assert "sensitive-terms.txt をメイン側へリンク" 0 "$?" ''
+printf '%s\n' 'updated-fixture' > "$t/repo/.agent/sensitive-terms.txt"
+[ "$(cat "$wt/.agent/sensitive-terms.txt" 2>/dev/null)" = updated-fixture ]
+assert "メイン側の登録語句の更新を共有" 0 "$?" ''
+git -C "$wt" status --porcelain | grep -q 'sensitive-terms.txt'
+assert "語句リンクは未追跡に出ない" 1 "$?" ''
+rm -rf "$t"
+
 [ $FAILED -eq 0 ] && echo "ALL TESTS PASSED" || { echo "TESTS FAILED"; exit 1; }

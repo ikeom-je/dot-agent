@@ -78,7 +78,7 @@ git worktree add "$WORKTREE" -b "$BRANCH" || { echo "エラー: worktree の作�
 # gitignore 済みの個人ファイルは worktree に引き継がれない。コピーすると秘密情報が複製され
 # 更新もずれるため、メイン側へのシンボリックリンクにする(追跡済みのファイルは worktree に既にある)
 # パターンは引用して外側で展開させない(実行ディレクトリ基準で展開されるため)。内側で REPO_ROOT 基準に展開する
-for rel in '.env' '.env.*' '.claude/settings.local.json' '.agent/allowlist.txt'; do
+for rel in '.env' '.env.*' '.claude/settings.local.json' '.agent/allowlist.txt' '.agent/sensitive-terms.txt'; do
   for src in "$REPO_ROOT"/$rel; do
     [ -f "$src" ] || continue
     rel_path="${src#"$REPO_ROOT"/}"

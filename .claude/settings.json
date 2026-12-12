@@ -11,8 +11,6 @@
       "WebSearch"
     ],
     "ask": [
-      "Bash(git push:*)",
-      "Bash(gh pr merge:*)",
       "Read(//**/.env)",
       "Read(//**/.env.*)",
       "Read(//**/*.pem)",

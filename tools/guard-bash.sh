@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code の PreToolUse フック(Bash)。Bash は包括許可にしているため、critical なコマンド
-# (秘密情報に触れる・push とマージ・データを外部へ送る)だけ ask を返す。デプロイや削除は止めない
+# (秘密情報に触れる・push とマージ・データを外部へ送る)だけ ask を返す。auto モードでは秘密情報だけを見る。デプロイや削除は止めない
 # (調査からデプロイ・検証まで一気に進め、後から確認する運用のため)。
 # 前置一致の権限ルールでは `git -C <dir> push`・`cat .env`・`curl -d` を拾えないので文字列で判定する。
 set -u
@@ -24,6 +24,11 @@ secret="$secret|\\.docker/config\\.json|\\.netrc|Keychains|\\.credentials\\.json
 if printf '%s' "$command" | grep -Eq -- "$secret"; then
   ask "秘密情報に触れる可能性のあるコマンドです"
 fi
+
+# auto モードでは分類器が push・PR・データの持ち出しを判断する(秘密情報を含む push や別リポジトリへの PR は止める)。
+# ここで ask を返すと分類器より優先されて毎回確認が出るため、auto のときは以降の判定をしない
+mode=$(printf '%s' "$input" | jq -r '.permission_mode // empty' 2>/dev/null)
+[ "$mode" != auto ] || exit 0
 
 # 改行継続を結合し、連結(; && || | 改行)とサブシェルの括弧でコマンドを区切る。
 # sed の置換で改行を作らない(BSD sed では \n が改行にならないため awk を使う)

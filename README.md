@@ -68,9 +68,12 @@
 
 - `.claude/settings.json` — credentials・PII の読み込みと、外部送信・push の可能性があるときだけ確認し、
   それ以外(クラウドへのデプロイ・削除を含む)は自動実行にする。Bash 全般・どこでもの読み取り・
-  リポジトリとホーム配下と /tmp への書き込みを allow、`git push`・PR マージと秘密情報(`.env`・鍵・
-  credentials・`~/.ssh` 等。どのディレクトリでも)の読み書きを ask。Bash の表記ゆれやデータ送信
-  (`curl -d`・`scp host:` 等)は PreToolUse フック `tools/guard-bash.sh` が ask にする。
+  リポジトリとホーム配下と /tmp への書き込みを allow、秘密情報(`.env`・鍵・credentials・`~/.ssh` 等。
+  どのディレクトリでも)の読み書きを ask。push・PR マージ・データ送信(`curl -d`・`scp host:` 等)は
+  PreToolUse フック `tools/guard-bash.sh` が ask にする。ただし auto モードではフックは秘密情報だけを見て、
+  push・PR・送信は auto モードの分類器に任せる(ask ルールやフックの ask は分類器より優先され、毎回確認が出るため)。
+  個人設定で auto モードを既定にする例は [cli-routing](.agents/skills/cli-routing/SKILL.md) の
+  「権限で止まらないコマンドの書き方」。
   `blockReadsOutsideWorkingDirectories` はユーザー設定でも有効にしない(作業ディレクトリ外の
   参照が毎回止まり、シェルが解析できないコマンドも必ず確認になるため)。
 - `.codex/config.toml` — worker 用途のため `workspace-write` サンドボックス+ネットワーク遮断。

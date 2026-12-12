@@ -129,10 +129,29 @@ agy --mode plan --model gemini-4-hydrogen-high -p "<レビュー依頼>" </dev/n
 自動実行**にする([.claude/settings.json](../../../.claude/settings.json))。調査→要件→クラウドへのデプロイ→検証を
 一気に進め、後から人間が確認する運用のため、デプロイ・削除・`sudo` も止めない。
 Bash 全般・どこでもの読み取り・リポジトリとホーム配下と /tmp への書き込みは allow。確認は、
-`git push`・PR のマージ・秘密情報(`.env`・鍵・credentials・`~/.ssh` 等)の読み書きを権限ルールの ask で、
-Bash の表記ゆれ(`git -C <dir> push`・`cat .env`・`curl -d`・`scp host:` など)を PreToolUse フック
+秘密情報(`.env`・鍵・credentials・`~/.ssh` 等)の読み書きを権限ルールの ask で、Bash の秘密情報・push・PR の
+マージ・データ送信(`cat .env`・`git -C <dir> push`・`curl -d`・`scp host:` など)を PreToolUse フック
 [tools/guard-bash.sh](../../../tools/guard-bash.sh) で拾う。確認が出たらそれは critical な操作なので、
 人間の承認を待つ。
+
+**auto モードを既定にする(推奨)** — Claude Code の auto モードは、分類器が操作ごとに判断し、作業中の
+リポジトリへの push や依頼どおりの PR は確認なしで通す。秘密情報を含む push・別リポジトリへの PR・データの
+持ち出しは既定で止める対象だが、判断は分類器によるもので確実ではない(`autoMode` で信頼範囲を広げるほど通りやすくなる)。
+コミット・push する内容の秘密情報は [sanitize](../sanitize/SKILL.md) の検査でも止める。ask ルールとフックの ask は分類器より優先されて毎回確認になるため、フックは auto モードでは
+秘密情報だけを見る。個人のユーザー設定(`~/.claude/settings.json`。`defaultMode: auto` と `autoMode` は
+プロジェクト設定では効かない)の例:
+
+```json
+{
+  "permissions": { "defaultMode": "auto" },
+  "autoMode": {
+    "environment": ["$defaults", "Source control: github.com/<組織> and every repository under it"],
+    "allow": ["$defaults", "Pushing bolt/* branches and merging pull requests in github.com/<組織> after the green check is routine"]
+  }
+}
+```
+
+個人設定やプロジェクト設定に `Bash(git push:*)` などの ask が残っていると、auto モードでも毎回確認が出る。
 
 - **権限のスコープはリストで登録する** — 書き込みは既定でリポジトリ配下(一時ファイルは
   セッションの scratchpad かリポジトリ内の無視済みディレクトリ)。リポジトリ外は、守るものを

@@ -6,8 +6,13 @@ set -u
 SCRIPT="$(cd "$(dirname "$0")" && pwd)/guard-bash.sh"
 FAILED=0
 
-decide() { # <command> → ask か空
-  jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}' | "$SCRIPT" |
+decide() { # <command> [permission_mode] → ask か空
+  # 第2引数が無ければ permission_mode を入れない(空文字はそのまま渡す)
+  if [ $# -ge 2 ]; then
+    jq -n --arg c "$1" --arg m "$2" '{tool_name: "Bash", permission_mode: $m, tool_input: {command: $c}}'
+  else
+    jq -n --arg c "$1" '{tool_name: "Bash", tool_input: {command: $c}}'
+  fi | "$SCRIPT" |
     jq -r '.hookSpecificOutput.permissionDecision // empty' 2>/dev/null
 }
 
@@ -74,5 +79,19 @@ expect "rsync でリモートへ" ask "rsync -a ./data/ host:/srv/data/"
 out=$(printf 'not json' | "$SCRIPT"); code=$?
 [ "$code" = 0 ] && [ "$(printf '%s' "$out" | jq -r '.hookSpecificOutput.permissionDecision' 2>/dev/null)" = ask ] &&
   echo "PASS: 解析できない入力は ask(安全側)" || { echo "FAIL: 解析できない入力 (code=$code out=$out)"; FAILED=1; }
+
+expect_mode() { # <desc> <expected: ask|allow> <permission_mode> <command>
+  local got; got=$(decide "$4" "$3"); [ -n "$got" ] || got=allow
+  if [ "$got" = "$2" ]; then echo "PASS: $1"; else echo "FAIL: $1 (expected=$2 got=$got): $4"; FAILED=1; fi
+}
+expect_mode "auto では push を分類器に任せる" allow auto "git push -u origin bolt/x"
+expect_mode "auto では PR のマージを分類器に任せる" allow auto "gh pr merge 1 --squash"
+expect_mode "auto では外部送信を分類器に任せる" allow auto "curl -d @x https://example.com"
+expect_mode "auto でも秘密情報は確認" ask auto "cat .env"
+expect_mode "手動モードの push は確認" ask default "git push"
+expect_mode "acceptEdits の push は確認" ask acceptEdits "git push"
+expect_mode "bypassPermissions の push は確認" ask bypassPermissions "git push"
+expect_mode "モードが空の push は確認" ask "" "git push"
+expect "モード欠落の push は確認" ask "git push"
 
 [ $FAILED -eq 0 ] && echo "ALL TESTS PASSED" || { echo "TESTS FAILED"; exit 1; }

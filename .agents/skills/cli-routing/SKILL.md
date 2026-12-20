@@ -129,7 +129,7 @@ agy --mode plan --model gemini-4-hydrogen-high -p "<レビュー依頼>" </dev/n
 自動実行**にする([.claude/settings.json](../../../.claude/settings.json))。調査→要件→クラウドへのデプロイ→検証を
 一気に進め、後から人間が確認する運用のため、デプロイ・削除・`sudo` も止めない。
 Bash 全般・どこでもの読み取り・リポジトリとホーム配下と /tmp への書き込みは allow。確認は、
-秘密情報(`.env`・鍵・credentials・`~/.ssh` 等)の読み書きを権限ルールの ask で、Bash の秘密情報・push・PR の
+秘密情報(`.env`・`.env.local`・`.env.production` などの代表的な `.env.*`・鍵・credentials・`~/.ssh` 等)の読み書きを権限ルールの ask で、Bash の秘密情報・push・PR の
 マージ・データ送信(`cat .env`・`git -C <dir> push`・`curl -d`・`scp host:` など)を PreToolUse フック
 [tools/guard-bash.sh](../../../tools/guard-bash.sh) で拾う。確認が出たらそれは critical な操作なので、
 人間の承認を待つ。

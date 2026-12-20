@@ -18,10 +18,13 @@ command=$(printf '%s' "$input" | jq -er '.tool_input.command' 2>/dev/null) ||
 b='(^|[^A-Za-z0-9_.])'   # 直前の境界(process.env.X の .env を秘密情報と誤認しないため . も含める)
 e='([^A-Za-z0-9_]|$)'    # 直後の境界
 d='([/[:space:]"'"'"']|$)' # ディレクトリ名の直後(末尾の / が無い指定も拾う)
-secret="$b\\.env$e|$b\\.env\\.[A-Za-z0-9_]+|\\.(pem|key)$e|credentials[^[:space:]/]*\\.json"
+secret="$b\\.env$e|\\.(pem|key)$e|credentials[^[:space:]/]*\\.json"
 secret="$secret|(^|/)secrets$d|\\.ssh$d|\\.aws$d|\\.gnupg$d|\\.config/gcloud$d|\\.kube$d|\\.config/gh$d"
 secret="$secret|\\.docker/config\\.json|\\.netrc|Keychains|\\.credentials\\.json|\\.npmrc|\\.pypirc|\\.git-credentials"
-if printf '%s' "$command" | grep -Eq -- "$secret"; then
+# .env.example は変数名だけを git 管理するひな形なので、その名前だけを取り除いてから判定する
+# (直後が空白・引用符・区切り記号・行末のときだけ。.env.example.bak や .env.example$x は取り除かない)
+scan=$(printf '%s' "$command" | sed -E 's/\.env\.example([[:space:]"'"'"';|&)<>]|$)/\1/g')
+if printf '%s' "$scan" | grep -Eq -- "$secret"; then
   ask "秘密情報に触れる可能性のあるコマンドです"
 fi
 

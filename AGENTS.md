@@ -126,6 +126,8 @@ Antigravity はモデルID自体に effort を含む(`agy models` で一覧)。�
 - intent.md に無い変更を diff に混ぜる(発見したら分割)
 - テストを弱める修正(skip・アサーション緩和・無断モック化・環境の書き換え)で通す
 - 秘密情報(.env・鍵・トークン・顧客データ)を読む・コミットする・成果物や委譲プロンプトに貼る
+  (credentials はアプリに環境変数で渡し、値は `.env` に置く。変数名とデフォルト値だけを `.env.example` で
+  git 管理し、こちらは自由に読み書きしてよい。`.env.example` 以外の `.env.*` は秘密情報として扱う)
 - `.agents/denylist.txt` のパスを読む・書く(どの CLI・シェル経由でも。判定は `tools/dir-access.sh allowed`)
 - 外部スキル・エージェント定義を、検査(skill-scanner)と人間の承認なしに導入する
   ([skill-install](.agents/skills/skill-install/SKILL.md))

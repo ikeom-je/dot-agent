@@ -25,6 +25,8 @@ run() { # 結果を OUT と CODE に入れる
   OUT="$(LINK_AGENTS_ROOT="$TEST_ROOT" /bin/bash "$SCRIPT" "$@" 2>&1)"; CODE=$?
 }
 
+mkdir -p "$TEST_ROOT/.agents/harness"
+printf '# c\n' > "$TEST_ROOT/.agents/harness/claude-code.md"
 mkdir -p "$TEST_ROOT/.agents/skills/alpha" "$TEST_ROOT/.agents/skills/beta" "$TEST_ROOT/.agents/agents"
 printf -- '---\nname: alpha\n---\n' > "$TEST_ROOT/.agents/skills/alpha/SKILL.md"
 printf -- '---\nname: beta\n---\n' > "$TEST_ROOT/.agents/skills/beta/SKILL.md"
@@ -189,6 +191,23 @@ run sync
 assert "リンクを作れなければ sync は 1" 1 "$CODE" "$OUT"
 /bin/rm "$TEST_ROOT/.claude/skills"
 run sync
+
+/bin/rm "$TEST_ROOT/.agents/harness/claude-code.md"
+printf '手書きの入口\n' > "$TEST_ROOT/CLAUDE.md"
+mkdir -p "$TEST_ROOT/.claude/skills/local"
+run check
+assert "Claude 固有ファイル無しでは Claude の入口とリンクを検査しない" 0 "$CODE" "$OUT"
+run sync
+assert "Claude 固有ファイル無しでは Claude の入口とリンクを同期しない" 0 "$CODE" "$OUT"
+grep -Fx '手書きの入口' "$TEST_ROOT/CLAUDE.md" >/dev/null && [ -d "$TEST_ROOT/.claude/skills/local" ]
+assert "Claude 固有ファイル無しでは既存の設定を残す" 0 "$?" ''
+
+/bin/rm -r "$TEST_ROOT/.claude" "$TEST_ROOT/CLAUDE.md"
+/bin/rm "$TEST_ROOT/GEMINI.md"
+run sync
+assert "agy のみでも同期できる" 0 "$CODE" "$OUT"
+[ ! -e "$TEST_ROOT/.claude" ] && [ ! -e "$TEST_ROOT/CLAUDE.md" ] && [ -L "$TEST_ROOT/GEMINI.md" ]
+assert "agy のみなら GEMINI.md だけを作る" 0 "$?" ''
 
 run bogus
 assert "不正な引数は 2" 2 "$CODE" "$OUT"

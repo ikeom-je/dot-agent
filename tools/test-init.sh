@@ -1,0 +1,319 @@
+#!/bin/bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+tmp="$(mktemp -d)"
+trap '/bin/rm -rf "$tmp"' EXIT
+src="$tmp/source"
+target="$tmp/target with spaces"
+outside="$tmp/outside"
+record=.agents/dot-agent.json
+patch=docs/work/init-script/protected.patch
+
+fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
+expect() { "$@" || fail "$*"; }
+commit_source() {
+  git -C "$src" add -A
+  git -C "$src" -c user.name=test -c user.email=test@example.com commit -qm "$1"
+}
+new_target() {
+  /bin/rm -rf "$target"
+  git init -q -b main "$target"
+}
+run() {
+  local expected="$1" status=0
+  shift
+  out="$(/bin/bash "$src/init.sh" "$@" 2>&1)" || status=$?
+  [ "$status" = "$expected" ] || fail "init $* (expected $expected, got $status)
+$out"
+}
+has() { expect test -f "$target/$1"; }
+absent() { [ ! -e "$target/$1" ] && [ ! -L "$target/$1" ] || fail "unexpected: $1"; }
+contains() { expect grep -F -- "$2" "$target/$1" >/dev/null; }
+lacks() { if grep -F -- "$2" "$target/$1"; then fail "unexpected in $1: $2"; fi; }
+linked() {
+  LINK_AGENTS_ROOT="$target" /bin/bash "$target/tools/link-agents.sh" check
+  /bin/bash "$root/tools/check-links.sh" "$target"
+}
+hash() { shasum -a 256 < "$1" | awk '{print $1}'; }
+
+mkdir "$src" "$outside"
+git -C "$root" archive --format=tar HEAD > "$tmp/source.tar"
+tar -xf "$tmp/source.tar" -C "$src"
+git init -q -b main "$src"
+git -C "$root" diff HEAD -- AGENTS.md docs/process tools/link-agents.sh .agents > "$tmp/working.patch"
+if [ -s "$tmp/working.patch" ]; then git -C "$src" apply "$tmp/working.patch"; fi
+if [ -f "$root/$patch" ] && ! git -C "$src" apply --reverse --check "$root/$patch" 2>/dev/null; then
+  git -C "$src" apply "$root/$patch"
+fi
+for path in init.sh init; do
+  if [ -e "$root/$path" ]; then cp -Rp "$root/$path" "$src/"; fi
+done
+git -C "$src" config core.filemode true
+git -C "$src" config core.symlinks true
+ln -s ../outside "$src/.agents/skills/bolt/source-link"
+git -C "$src" add -f .agents/skills/bolt/source-link
+commit_source initial
+printf 'untracked\n' > "$src/.agents/skills/bolt/untracked"
+printf 'uncommitted\n' > "$src/AGENTS.md"
+printf 'uncommitted\n' > "$src/.agents/skills/bolt/SKILL.md"
+chmod -x "$src/tools/new-bolt.sh"
+
+new_target
+run 0 "$target"
+for path in AGENTS.md .env.example .gitignore .agents/LICENSE.dot-agent \
+  .agents/harness/{claude-code,codex,antigravity,other}.md .claude/settings.json \
+  .codex/config.toml .gemini/settings.json CLAUDE.md GEMINI.md \
+  docs/design/templates/adr.md docs/knowledge/insights.md tools/new-bolt.sh "$record"; do has "$path"; done
+for path in .agents/skills/prfaq .env .env.local README.md LICENSE tools/test-init.sh \
+  tools/check-links.sh .claude/settings.local.json .claude/output-styles .agents/allowlist.txt \
+  .agents/skills/bolt/untracked .agents/skills/bolt/source-link docs/product; do absent "$path"; done
+lacks AGENTS.md 'option:'
+lacks AGENTS.md 'harness:'
+lacks AGENTS.md '[ux-design]'
+lacks AGENTS.md 'uncommitted'
+lacks .agents/skills/bolt/SKILL.md uncommitted
+lacks .agents/skills/bolt/SKILL.md 'scan --diff main'
+lacks .agents/skills/sanitize/SKILL.md 'scan --diff main'
+expect cmp "$src/LICENSE" "$target/.agents/LICENSE.dot-agent"
+expect cmp "$src/init/insights.md" "$target/docs/knowledge/insights.md"
+contains AGENTS.md 'マージ先ブランチ: `main`'
+expect test -x "$target/tools/new-bolt.sh"
+linked
+expect jq -e --arg source "$(git -C "$src" rev-parse HEAD)" --arg hash "$(hash "$target/AGENTS.md")" '
+  .source == $source and .modules == [] and .harness == ["claude","codex","agy"] and .base == "main"
+  and .files["AGENTS.md"] == $hash and (.files | has(".gitignore") or has("docs/knowledge/insights.md") | not)
+' "$target/$record"
+touch -t 200001010000 "$target/AGENTS.md" "$target/$record" "$target/.gitignore"
+run 0 "$target"
+for path in AGENTS.md "$record" .gitignore; do
+  expect test "$(stat -f %Sm -t '%Y%m%d%H%M' "$target/$path")" = 200001010000
+done
+
+new_target
+run 0 "$target" --with product
+has .agents/skills/prfaq/SKILL.md
+has docs/product/templates/pitch-deck.md
+contains AGENTS.md '[ux-design]'
+linked
+
+for harness in claude codex agy; do
+  new_target
+  run 0 "$target" --harness "$harness"
+  linked
+  case "$harness" in
+    claude)
+      for path in .codex .gemini .agents/harness/{codex,antigravity}.md .agents/agents/codex-worker.md GEMINI.md; do absent "$path"; done
+      lacks AGENTS.md '| Codex |'
+      lacks AGENTS.md '| Antigravity'
+      ;;
+    codex) absent CLAUDE.md; absent .claude; absent GEMINI.md; has .codex/config.toml ;;
+    agy) absent CLAUDE.md; absent .claude; absent .codex; has GEMINI.md ;;
+  esac
+done
+
+new_target
+git -C "$target" -c user.name=test -c user.email=test@example.com commit -qm initial --allow-empty
+git -C "$target" branch dev
+run 0 "$target"
+contains AGENTS.md 'マージ先ブランチ: `dev`'
+new_target
+git -C "$target" -c user.name=test -c user.email=test@example.com commit -qm initial --allow-empty
+git -C "$target" update-ref refs/remotes/origin/dev HEAD
+run 0 "$target"
+contains AGENTS.md 'マージ先ブランチ: `dev`'
+new_target
+run 0 "$target" --base 'release/next'
+contains AGENTS.md 'マージ先ブランチ: `release/next`'
+
+new_target
+printf 'original\n' > "$target/AGENTS.md"
+printf 'custom\n.env' > "$target/.gitignore"
+printf 'handwritten\n' > "$target/CLAUDE.md"
+printf 'custom example\n' > "$target/.env.example"
+mkdir "$target/tools"
+printf 'exit 99\n' > "$target/tools/link-agents.sh"
+printf 'stale\n' > "$target/AGENTS.md.dot-agent.new"
+run 2 "$target"
+contains AGENTS.md original
+contains AGENTS.md.dot-agent.new 'マージ先ブランチ'
+lacks AGENTS.md.dot-agent.new stale
+contains CLAUDE.md handwritten
+contains .env.example 'custom example'
+absent .env.example.dot-agent.new
+contains tools/link-agents.sh 'exit 99'
+has tools/link-agents.sh.dot-agent.new
+expect test -L "$target/GEMINI.md"
+[[ "$out" == *AGENTS.md.dot-agent.new* && "$out" == *CLAUDE.md* ]] || fail "$out"
+expect test "$(sed -n '1,3p' "$target/.gitignore")" = "$(printf 'custom\n.env\n# dot-agent')"
+expect test "$(grep -Fxc .env "$target/.gitignore")" = 1
+contains .gitignore .worktree/
+lacks .gitignore node_modules/
+expect jq -e '.files | has("AGENTS.md") | not' "$target/$record"
+
+new_target
+ln -s "$outside" "$target/.claude"
+ln -s "$outside" "$target/docs"
+ln -s "$outside/missing" "$target/AGENTS.md"
+ln -s "$outside/missing-ignore" "$target/.gitignore"
+printf 'custom\n' > "$target/.env.example"
+ln -s "$outside/missing-new" "$target/.env.example.dot-agent.new"
+run 2 "$target"
+for path in .claude docs AGENTS.md .gitignore .env.example.dot-agent.new; do expect test -L "$target/$path"; done
+absent AGENTS.md.dot-agent.new
+expect test -z "$(ls -A "$outside")"
+[[ "$out" == *.claude* && "$out" == *AGENTS.md* && "$out" == *docs/* ]] || fail "$out"
+
+new_target
+mkdir -p "$target/.claude"
+ln -s "$outside" "$target/.claude/skills"
+run 2 "$target"
+expect test -L "$target/.claude/skills"
+expect test -z "$(ls -A "$outside")"
+
+new_target
+mkdir "$target/.agents"
+ln -s "$outside/record" "$target/$record"
+run 2 "$target"
+expect test -L "$target/$record"
+expect test ! -e "$outside/record"
+has AGENTS.md
+
+new_target
+run 0 "$target" --with product --harness claude --base dev
+original_path=tools/new-bolt.sh
+conflict_path=tools/guard-bash.sh
+edited_path=tools/search-knowledge.sh
+same_path=tools/dir-access.sh
+old_conflict="$(hash "$target/$conflict_path")"
+old_edited="$(hash "$target/$edited_path")"
+old_same="$(hash "$target/$same_path")"
+printf 'user edit\n' >> "$target/$conflict_path"
+printf 'user only\n' >> "$target/$edited_path"
+printf 'agreed\n' >> "$target/$same_path"
+touch -t 200001010000 "$target/$same_path"
+same_before="$(stat -f %m "$target/$same_path")"
+printf 'local knowledge\n' >> "$target/docs/knowledge/insights.md"
+printf 'new upstream\n' >> "$src/$original_path"
+chmod -x "$src/$original_path"
+printf 'new guard\n' >> "$src/$conflict_path"
+printf 'agreed\n' >> "$src/$same_path"
+printf 'new seed\n' >> "$src/init/insights.md"
+git -C "$src" add -- "$original_path" "$conflict_path" "$same_path" init/insights.md
+git -C "$src" -c user.name=test -c user.email=test@example.com commit -qm upstream
+run 2 "$target" --update
+contains "$original_path" 'new upstream'
+expect test ! -x "$target/$original_path"
+contains "$conflict_path" 'user edit'
+contains "$conflict_path.dot-agent.new" 'new guard'
+contains "$edited_path" 'user only'
+absent "$edited_path.dot-agent.new"
+absent "$same_path.dot-agent.new"
+expect test "$(stat -f %m "$target/$same_path")" = "$same_before"
+contains docs/knowledge/insights.md 'local knowledge'
+lacks docs/knowledge/insights.md 'new seed'
+expect jq -e --arg old "$old_conflict" --arg edited "$old_edited" --arg same "$old_same" --arg new "$(hash "$target/$original_path")" '
+  .modules == ["product"] and .harness == ["claude"] and .base == "dev"
+  and .files["tools/guard-bash.sh"] == $old and .files["tools/search-knowledge.sh"] == $edited
+  and .files["tools/new-bolt.sh"] == $new and .files["tools/dir-access.sh"] == $same
+' "$target/$record"
+printf 'stale candidate\n' > "$target/$conflict_path.dot-agent.new"
+run 2 "$target" --update
+contains "$conflict_path.dot-agent.new" 'new guard'
+lacks "$conflict_path.dot-agent.new" 'stale candidate'
+cp "$target/$conflict_path.dot-agent.new" "$target/$conflict_path"
+/bin/rm "$target/$conflict_path.dot-agent.new"
+run 0 "$target" --update --with '' --harness codex
+has .agents/skills/prfaq/SKILL.md
+[[ "$out" == *不要になったファイル* && "$out" == *docs/product/templates* ]] || fail "$out"
+
+new_target
+run 1 "$target" --update
+mkdir "$target/.agents"
+printf '{"files":{}}\n' > "$target/$record"
+run 1 "$target" --update
+absent AGENTS.md
+new_target
+run 0 "$target" --dry-run --with product
+[[ "$out" == *AGENTS.md* && "$out" == *product* ]] || fail "$out"
+absent AGENTS.md
+absent .agents
+absent .gitignore
+absent CLAUDE.md
+mkdir "$target/subdir"
+run 1 "$target/subdir"
+run 1 "$outside"
+run 1 "$src"
+run 1
+run 1 "$target" --unexpected
+run 1 "$target" --harness
+run 1 "$target" --harness claude,unknown
+run 1 "$target" --harness claude,
+run 1 "$target" --with unknown
+run 1 "$target" --base --issue
+run 1 "$target" --base 'bad branch'
+absent AGENTS.md
+
+tab="$(printf '\t')"
+while IFS="$tab" read -r group path mode; do
+  case "$group" in ''|\#*) continue ;; esac
+  expect test -e "$src/$path"
+done < "$src/init/manifest.txt"
+
+mkdir "$tmp/bin" "$tmp/no-gh"
+ln -s "$(command -v jq)" "$tmp/no-gh/jq"
+export GH_TEST_DIR="$tmp"
+cat > "$tmp/bin/gh" <<'STUB'
+#!/bin/bash
+set -eu
+printf '%s\n' "$*" >> "$GH_TEST_DIR/gh.calls"
+case "$1 $2" in
+  'issue list')
+    if [ -f "$GH_TEST_DIR/gh.title" ]; then
+      jq -n --rawfile title "$GH_TEST_DIR/gh.title" '[{title: $title, number: 1}]'
+    else
+      printf '[]\n'
+    fi
+    ;;
+  'issue create')
+    shift 2
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --title) printf '%s' "$2" > "$GH_TEST_DIR/gh.title" ;;
+        --body) printf '%s\n' "$2" > "$GH_TEST_DIR/gh.body" ;;
+        --body-file) cp "$2" "$GH_TEST_DIR/gh.body" ;;
+        *) exit 9 ;;
+      esac
+      shift 2
+    done
+    ;;
+  *) exit 9 ;;
+esac
+STUB
+chmod +x "$tmp/bin/gh"
+new_target
+(
+  export PATH="$tmp/bin:$tmp/no-gh:/usr/bin:/bin:/usr/sbin:/sbin"
+  run 0 "$target" --issue
+  expect test ! -e "$tmp/gh.calls"
+  [[ "$out" == *origin* ]] || fail "$out"
+  git -C "$target" remote add origin https://example.invalid/test/project.git
+  run 0 "$target" --issue --dry-run
+  expect test ! -e "$tmp/gh.calls"
+  [[ "$out" == *issue* ]] || fail "$out"
+  new_target
+  git -C "$target" remote add origin https://example.invalid/test/project.git
+  run 0 "$target" --issue --with product --harness agy --base dev
+  for word in dev agy product '.env.example' '.dot-agent.new' 'CI' 'auto' 'プロジェクト固有'; do
+    expect grep -F -- "$word" "$tmp/gh.body"
+  done
+  run 0 "$target" --issue --with product --harness agy --base dev
+  expect test "$(grep -c '^issue create ' "$tmp/gh.calls")" = 1
+)
+(
+  export PATH="$tmp/no-gh:/usr/bin:/bin:/usr/sbin:/sbin"
+  expect test -z "$(command -v gh || true)"
+  run 0 "$target" --issue --with product --harness agy --base dev
+  [[ "$out" == *gh* ]] || fail "$out"
+)
+printf 'ALL TESTS PASSED\n'

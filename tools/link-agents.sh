@@ -15,13 +15,17 @@ root="${LINK_AGENTS_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 cd "$root" || exit 2
 
 problems=0
+keep_links="${LINK_AGENTS_KEEP_LINKS:-0}"
 report() { echo "$1: $2"; problems=1; }
 
-# <link> <target>: 期待どおりのリンクにする(check では報告だけ)
 ensure() {
   local link="$1" target="$2"
   if [ -L "$link" ]; then
     [ "$(readlink "$link")" = "$target" ] && return
+    if [ "$keep_links" = 1 ]; then
+      report "既存のリンクを変更できない" "$link"
+      return
+    fi
     case "$(readlink "$link")" in
       ../../.agents/*|AGENTS.md|.agents/harness/*) ;;
       *) report "正本と同名の管理外リンクがある(どちらを使うか決めて片方を消す)" "$link"; return ;;
@@ -53,54 +57,68 @@ prune() {
       *) expected="../../.agents/agents/$name"; case "$name" in *.md) [ -f ".agents/agents/$name" ] || expected= ;; *) expected= ;; esac ;;
     esac
     [ -n "$expected" ] && [ "$(readlink "$entry")" = "$expected" ] && continue
-    if [ "$mode" = sync ]; then /bin/rm "$entry" || report "リンクを消せない" "$entry"; else report "正本に対応しないリンク" "$entry"; fi
+    if [ "$mode" = sync ] && [ "$keep_links" != 1 ]; then /bin/rm "$entry" || report "リンクを消せない" "$entry"; else report "正本に対応しないリンク" "$entry"; fi
   done
 }
 
-prune .claude/skills
-prune .claude/agents
-for skill in .agents/skills/*/; do
-  [ -f "${skill}SKILL.md" ] || continue
-  name="$(basename "$skill")"
-  ensure ".claude/skills/$name" "../../.agents/skills/$name"
-done
-for agent in .agents/agents/*.md; do
-  [ -f "$agent" ] || continue
-  name="$(basename "$agent")"
-  ensure ".claude/agents/$name" "../../.agents/agents/$name"
-done
+sync_claude_links() {
+  local dir="$1" source="$2" entry name
+  if [ -L .claude ] || [ -L "$dir" ]; then
+    report "リンク先のディレクトリを変更できない" "$dir"
+    return
+  fi
+  prune "$dir"
+  for entry in "$source"/*; do
+    case "$source" in
+      .agents/skills) [ -f "$entry/SKILL.md" ] || continue ;;
+      .agents/agents) [[ "$entry" == *.md ]] && [ -f "$entry" ] || continue ;;
+    esac
+    name="${entry##*/}"
+    ensure "$dir/$name" "../../$entry"
+  done
+  for entry in "$dir"/*; do
+    [ -e "$entry" ] && [ ! -L "$entry" ] || continue
+    report "リンクでない実体がある(.agents/ に移して sync する)" "$entry"
+  done
+}
 
-# 入口: CLAUDE.md は AGENTS.md(と Claude Code 固有ファイル)を @ で取り込む実ファイル、GEMINI.md は agy 固有ファイルへのリンク。
-# agy は AGENTS.md を自分で読み、GEMINI.md の中の @ は展開しないため、GEMINI.md だけリンクにする。AGENTS.md が無ければ問わない
-if [ -f AGENTS.md ]; then
+sync_claude_entry() {
   if [ -L CLAUDE.md ] && [ "$(readlink CLAUDE.md)" = AGENTS.md ]; then
-    if [ "$mode" = sync ]; then /bin/rm CLAUDE.md || report "旧形式の入口を消せない" CLAUDE.md; else report "旧形式の入口(AGENTS.md へのリンク。sync で @ 取り込みに移す)" CLAUDE.md; fi
+    if [ "$mode" = sync ] && [ "$keep_links" != 1 ]; then
+      /bin/rm CLAUDE.md || report "旧形式の入口を消せない" CLAUDE.md
+    else
+      report "旧形式の入口(AGENTS.md へのリンク。sync で @ 取り込みに移す)" CLAUDE.md
+    fi
   fi
   if [ -L CLAUDE.md ]; then
     [ "$(readlink CLAUDE.md)" = AGENTS.md ] || report "リンクでなく @AGENTS.md を取り込むファイルにする" CLAUDE.md
   elif [ -e CLAUDE.md ]; then
-    # 手で書いた CLAUDE.md は、必要な取り込みがあれば他の中身を問わない(sync でも書き換えない)
     grep -Fqx '@AGENTS.md' CLAUDE.md || report "AGENTS.md を取り込んでいない(@AGENTS.md の行を足す)" CLAUDE.md
-    [ ! -f .agents/harness/claude-code.md ] || grep -Fqx '@.agents/harness/claude-code.md' CLAUDE.md ||
+    grep -Fqx '@.agents/harness/claude-code.md' CLAUDE.md ||
       report "Claude Code 固有ファイルを取り込んでいない(@.agents/harness/claude-code.md の行を足す)" CLAUDE.md
   elif [ "$mode" = sync ]; then
-    { echo '@AGENTS.md'; [ ! -f .agents/harness/claude-code.md ] || echo '@.agents/harness/claude-code.md'; } > CLAUDE.md ||
+    (set -C; printf '%s\n' '@AGENTS.md' '@.agents/harness/claude-code.md' > CLAUDE.md) ||
       report "入口を作れない" CLAUDE.md
   else
     report "入口が無い" CLAUDE.md
   fi
+}
+
+if [ -f .agents/harness/claude-code.md ]; then
+  sync_claude_links .claude/skills .agents/skills
+  sync_claude_links .claude/agents .agents/agents
+  if [ -f AGENTS.md ]; then sync_claude_entry; fi
+fi
+
+# agy は GEMINI.md の中の @ を展開しない。
+if [ -f AGENTS.md ]; then
   if [ -f .agents/harness/antigravity.md ]; then
     if [ -L GEMINI.md ] || [ ! -e GEMINI.md ]; then ensure GEMINI.md .agents/harness/antigravity.md; else report "agy 固有ファイルへのリンクでない" GEMINI.md; fi
   fi
   # 固有ファイルを消したあとに残った切れたリンクは、agy が読めないので片付ける
   if [ -L GEMINI.md ] && [ ! -e GEMINI.md ] && [ "$(readlink GEMINI.md)" = .agents/harness/antigravity.md ]; then
-    if [ "$mode" = sync ]; then /bin/rm GEMINI.md || report "切れたリンクを消せない" GEMINI.md; else report "リンク先が無い" GEMINI.md; fi
+    if [ "$mode" = sync ] && [ "$keep_links" != 1 ]; then /bin/rm GEMINI.md || report "切れたリンクを消せない" GEMINI.md; else report "リンク先が無い" GEMINI.md; fi
   fi
 fi
 
-# 実体は他の CLI から見えないので、正本の有無に関係なく報告する(sync でも消さない)
-for entry in .claude/skills/* .claude/agents/*; do
-  [ -e "$entry" ] && [ ! -L "$entry" ] || continue
-  report "リンクでない実体がある(.agents/ に移して sync する)" "$entry"
-done
 exit "$problems"

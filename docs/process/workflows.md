@@ -46,7 +46,7 @@
 
 - 使う場面: 社内提案・壁打ち・投資家/上長へのアイデア共有。実装しない。
 - フェーズ構成: 企画(intent)→ PRFAQ(または最小の課題/解決メモ)→ スライド構成
-  ([pitch-deck テンプレート](../product/templates/pitch-deck.md))で収束する上流bolt。
+  (`docs/product/templates/pitch-deck.md`)で収束する上流bolt。
   データが必要なら ux-research を薄く(デスクリサーチのみ)挟む。
 - パラメータ推奨値: `max_review_rounds`=1 / `review_gate_phases`=all(ドキュメント観点)
 - 注意: スライドの主張には出典または「仮説」の明記を必須にする(cross-review の

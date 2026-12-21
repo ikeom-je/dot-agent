@@ -15,7 +15,7 @@ description: 成果物(ドキュメント・コード)の相互レビューを�
      ([cli-routing の「呼び出し方」](../cli-routing/SKILL.md))
    - Antigravity: `antigravity:review` スキル
    - どちらも不能: cross-reviewer subagent(同モデルになるため、その旨を記録に残す)
-   - レビュアーは review.md の作成者別の表で選び、そのモデルと effort は AGENTS.md
+   - レビュアーは review.md の作成者別の表で選び、そのモデルと effort は roster.md
      「モデル割り当て」(規模別)で決める。複数いるときは1件ずつ順番に依頼し、指摘を
      統合してから手順2へ進む
 2. **採否判断** — 指摘ごとに採用/部分採用/棄却を決める。

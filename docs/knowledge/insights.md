@@ -283,3 +283,14 @@
 - 知見: CLI の外部連携(MCP サーバーなど)は CLI の更新で予告なく消えるので、委譲は安定した CLI の非対話モードを
   基本にする。モデルと effort は毎回引数で渡し、長い出力は `-o <ファイル>` で受けて途中で切らない。
 - 反映: codex-worker・cli-routing・cross-review・roster-review(#39)。
+
+## 入口ファイルの取り込み(`@`)はハーネスごとに展開するかどうかが違う
+
+- 事実(2026-12、#49): Claude Code は CLAUDE.md の `@AGENTS.md` と `@.agents/harness/claude-code.md` を展開して両方を読んだ。
+  agy は AGENTS.md と GEMINI.md の両方を読むが、GEMINI.md の中の `@<パス>` は展開しなかった(パスの文字列のまま)。
+  GEMINI.md を `.agents/harness/antigravity.md` へのリンクにすると、agy は AGENTS.md とリンク先を1回ずつ読んだ。
+  Codex は信頼していないプロジェクトの `.codex/` 設定と hooks を読まない(`codex exec --trust` で信頼する)。
+- 知見: 共通ルールは AGENTS.md 1本にし、ハーネスごとの違いは固有ファイルに分けて、各ハーネスが確実に読む形
+  (Claude Code は `@` 取り込み、agy はリンク、読まないハーネスは AGENTS.md の表から読みに行く)でつなぐ。
+  取り込みの仕組みは実機で合言葉を仕込んで確かめる(文書だけで判断しない)。
+- 反映: AGENTS.md・`.agents/harness/`・tools/link-agents.sh(#49)。

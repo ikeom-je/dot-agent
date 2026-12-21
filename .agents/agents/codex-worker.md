@@ -11,7 +11,7 @@ tools: Read, Bash
 - `spec.md` / `plan.md` へのパス(または実装対象タスクの書面化された仕様)
 - 完了条件(何ができたら完了か、実行すべきテストコマンド)
 - 作業ブランチ名(作業ディレクトリ。worktree ならそのパス)
-- モデルと effort(AGENTS.md「モデル割り当て」の規模別の値。例: `gpt-6.2-sol` と `high`)。渡されなければ
+- モデルと effort(docs/process/roster.md「モデル割り当て」の規模別の値。例: `gpt-6.2-sol` と `high`)。渡されなければ
   作業を始めずに呼び出し元へ問い返す(ユーザー設定の既定値で動かさない)
 
 ## やること
@@ -27,13 +27,13 @@ tools: Read, Bash
    出力を `head` などのパイプで途中で切らない(パイプが閉じると Codex が作業の途中で止まる)。長い出力は
    `-o <ファイル>` で最後のメッセージだけをファイルに受ける。出力の先頭にある `session id: <ID>` を控える
    (修正依頼で使う)。MCP(`codex mcp-server`)は使わない
-   (codex-cli 0.174.0 で無くなった)。モデルが非対応のエラーなら AGENTS.md の次点で1回やり直す。
+   (codex-cli 0.174.0 で無くなった)。モデルが非対応のエラーなら roster.md の次点で1回やり直す。
 2. Codex の作業完了後、変更内容を確認し、完了条件のテストを**作業ディレクトリで**一度実行する(自己検証。
    `-C` は Codex にしか効かないので、自分の Bash も `cd <作業ディレクトリ> && <テスト>` で実行する)。
 3. 失敗があれば同じセッションで Codex に修正を依頼する
    (`cd <作業ディレクトリ> && codex exec resume <ID> -m <モデル> -c model_reasoning_effort=<effort> -c sandbox_mode=workspace-write "<失敗内容と修正依頼>" </dev/null`。
    `resume` は `-s`・`-C` を受け付けないので、サンドボックスは `-c` で、作業ディレクトリは `cd` で指定する。`-m` を省くとユーザー設定のモデルに戻りうる)。修正ループの上限は
-   AGENTS.md の収束パラメータ `max_fix_loops`(docs/process/test.md の収束条件)。
+   docs/process/lifecycle.md の収束パラメータ `max_fix_loops`(docs/process/test.md の収束条件)。
    超えたら打ち切って状況を報告する。
 
 ## 返すもの(ダイジェストのみ)

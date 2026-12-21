@@ -9,7 +9,7 @@
 
 - **必須はエージェントCLIどれか1つ**(既定編成なら Claude Code)。
 - 委譲先(Codex の MCP 連携、Antigravity プラグイン等)は**無くても始められる**:
-  エージェント編成表(AGENTS.md)の「代替」列に従い、検索は指揮者自身の WebSearch、
+  エージェント編成表([roster.md](docs/process/roster.md))の「代替」列に従い、検索は指揮者自身の WebSearch、
   実装は指揮者が自分で行う。レビューは cross-reviewer subagent(別コンテキスト)で行い、
   同モデルレビューになる旨を記録する(review.md のフォールバック規定)。委譲先を後から足すときは
   [cli-routing の呼び出し方](.agents/skills/cli-routing/SKILL.md)(ヘッドレスCLIの
@@ -17,15 +17,16 @@
   安全な導入)を参照。
 - Claude Code / Codex / Antigravity / DeepSeek Harness のどれでも AGENTS.md を起点に使える
   (Codex・Antigravity は AGENTS.md と `.agents/skills/` をネイティブに読み、Claude Code は CLAUDE.md と
-  `.claude/skills/` のリンク経由で同じものを読む。CLI ごとの入口は AGENTS.md「CLI 別の入口と既定役割」)。
+  `.claude/skills/` のリンク経由で同じものを読む。CLI ごとの入口は AGENTS.md「自分のハーネスの固有事項」)。
 
 ## 思想(3行)
 
 1. **小さく回す** — 1トピック=1 bolt=1ブランチ。`bolt_max_size` の範囲で必ず収束させる。
 2. **止まり方を決めておく** — 全フェーズの成果物を「計画→作成→検証→相互レビュー→収束」の
-   小ループで作り、回数上限([AGENTS.md](AGENTS.md) の収束パラメータで調整可)で打ち切って
+   小ループで作り、回数上限([lifecycle.md](docs/process/lifecycle.md) の収束パラメータで調整可)で打ち切って
    記録し、人間に渡す。
-3. **単一ソース** — 常時コンテキストは AGENTS.md だけ。CLI ごとの重複記述を持たない。
+3. **単一ソース** — 全ハーネス共通の常時コンテキストは AGENTS.md だけ(軽く保ち、詳細はスキルと docs を必要なときに読む)。
+   ハーネスごとの違いは `.agents/harness/<名前>.md` に書き、共通の内容を重複させない。
 
 ## 導入手順
 
@@ -45,8 +46,10 @@
 
 | パス | 役割 |
 |---|---|
-| `AGENTS.md` | ★単一ソースの常時コンテキスト(原則・エージェント編成表・規模別モデル割り当て・収束パラメータ・禁止事項) |
-| `CLAUDE.md` / `GEMINI.md` | AGENTS.md へのシンボリックリンク(CLI 別の既定役割も AGENTS.md に書く) |
+| `AGENTS.md` | ★全ハーネス共通の常時コンテキスト(基本ワークフロー・役割・原則・禁止事項・スキルと文書の参照表)。詳細はスキルと docs を必要なときに読む |
+| `.agents/harness/` | ハーネスごとの固有事項(モデルの指定方法・スキルやプラグインの仕組み・権限) |
+| `docs/process/roster.md` | エージェント編成と規模別のモデル割り当て |
+| `CLAUDE.md` / `GEMINI.md` | 入口。CLAUDE.md は AGENTS.md と `.agents/harness/claude-code.md` を `@` で取り込み、GEMINI.md は `.agents/harness/antigravity.md` へのリンク(agy は AGENTS.md も読む) |
 | `.agents/` | CLI に依存しない正本(スキル・エージェント定義・権限スコープと検出のリスト)。Codex・Antigravity は `.agents/skills/` を自動発見する |
 | `.claude/skills/` `.claude/agents/` | Claude Code 用の `.agents/` へのシンボリックリンク。`tools/link-agents.sh sync` で作る |
 | `.agents/skills/bolt/` | 1サイクルの進行役(開始→フェーズ判定→収束チェック) |
@@ -78,7 +81,7 @@
   `blockReadsOutsideWorkingDirectories` はユーザー設定でも有効にしない(作業ディレクトリ外の
   参照が毎回止まり、シェルが解析できないコマンドも必ず確認になるため)。
 - `.codex/config.toml` — worker 用途のため `workspace-write` サンドボックス+ネットワーク遮断。
-  モデルと effort の既定値は AGENTS.md「モデル割り当て」の標準規模・実装に合わせてある。
+  モデルと effort の既定値は roster.md「モデル割り当て」の標準規模・実装に合わせてある。
 - `.gemini/settings.json` — Gemini CLI 用(agy は読まない)。AGENTS.md をコンテキストとして読み、自動承認は off、
   破壊的コマンドを除外する例。
 

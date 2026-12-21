@@ -2,7 +2,7 @@
 # 正本 .agents/skills/<name>/ と .agents/agents/<name>.md を、Claude Code が読む .claude/ 配下へ相対シンボリックリンクで出す。
 # 使い方: tools/link-agents.sh check   … 過不足・リンク先違いを一覧にして終了コード 1
 #         tools/link-agents.sh sync    … リンクを作り直し、正本の無いリンクを消す(リンクでない実体は消さずに 1)
-#         どちらも CLAUDE.md・GEMINI.md が AGENTS.md へのリンクかを検査する
+#         どちらも入口(CLAUDE.md は @AGENTS.md を取り込む、GEMINI.md は .agents/harness/antigravity.md へのリンク)を検査する
 set -u
 
 usage() { echo "usage: $0 check|sync" >&2; exit 2; }
@@ -23,7 +23,7 @@ ensure() {
   if [ -L "$link" ]; then
     [ "$(readlink "$link")" = "$target" ] && return
     case "$(readlink "$link")" in
-      ../../.agents/*|AGENTS.md) ;;
+      ../../.agents/*|AGENTS.md|.agents/harness/*) ;;
       *) report "正本と同名の管理外リンクがある(どちらを使うか決めて片方を消す)" "$link"; return ;;
     esac
     if [ "$mode" = sync ]; then
@@ -70,11 +70,32 @@ for agent in .agents/agents/*.md; do
   ensure ".claude/agents/$name" "../../.agents/agents/$name"
 done
 
-# CLAUDE.md・GEMINI.md は AGENTS.md の別名でなければならない(実体になると内容が分岐する)。AGENTS.md が無ければ問わない
+# 入口: CLAUDE.md は AGENTS.md(と Claude Code 固有ファイル)を @ で取り込む実ファイル、GEMINI.md は agy 固有ファイルへのリンク。
+# agy は AGENTS.md を自分で読み、GEMINI.md の中の @ は展開しないため、GEMINI.md だけリンクにする。AGENTS.md が無ければ問わない
 if [ -f AGENTS.md ]; then
-  for alias in CLAUDE.md GEMINI.md; do
-    if [ -L "$alias" ] || [ ! -e "$alias" ]; then ensure "$alias" AGENTS.md; else report "AGENTS.md へのリンクでない" "$alias"; fi
-  done
+  if [ -L CLAUDE.md ] && [ "$(readlink CLAUDE.md)" = AGENTS.md ]; then
+    if [ "$mode" = sync ]; then /bin/rm CLAUDE.md || report "旧形式の入口を消せない" CLAUDE.md; else report "旧形式の入口(AGENTS.md へのリンク。sync で @ 取り込みに移す)" CLAUDE.md; fi
+  fi
+  if [ -L CLAUDE.md ]; then
+    [ "$(readlink CLAUDE.md)" = AGENTS.md ] || report "リンクでなく @AGENTS.md を取り込むファイルにする" CLAUDE.md
+  elif [ -e CLAUDE.md ]; then
+    # 手で書いた CLAUDE.md は、必要な取り込みがあれば他の中身を問わない(sync でも書き換えない)
+    grep -Fqx '@AGENTS.md' CLAUDE.md || report "AGENTS.md を取り込んでいない(@AGENTS.md の行を足す)" CLAUDE.md
+    [ ! -f .agents/harness/claude-code.md ] || grep -Fqx '@.agents/harness/claude-code.md' CLAUDE.md ||
+      report "Claude Code 固有ファイルを取り込んでいない(@.agents/harness/claude-code.md の行を足す)" CLAUDE.md
+  elif [ "$mode" = sync ]; then
+    { echo '@AGENTS.md'; [ ! -f .agents/harness/claude-code.md ] || echo '@.agents/harness/claude-code.md'; } > CLAUDE.md ||
+      report "入口を作れない" CLAUDE.md
+  else
+    report "入口が無い" CLAUDE.md
+  fi
+  if [ -f .agents/harness/antigravity.md ]; then
+    if [ -L GEMINI.md ] || [ ! -e GEMINI.md ]; then ensure GEMINI.md .agents/harness/antigravity.md; else report "agy 固有ファイルへのリンクでない" GEMINI.md; fi
+  fi
+  # 固有ファイルを消したあとに残った切れたリンクは、agy が読めないので片付ける
+  if [ -L GEMINI.md ] && [ ! -e GEMINI.md ] && [ "$(readlink GEMINI.md)" = .agents/harness/antigravity.md ]; then
+    if [ "$mode" = sync ]; then /bin/rm GEMINI.md || report "切れたリンクを消せない" GEMINI.md; else report "リンク先が無い" GEMINI.md; fi
+  fi
 fi
 
 # 実体は他の CLI から見えないので、正本の有無に関係なく報告する(sync でも消さない)

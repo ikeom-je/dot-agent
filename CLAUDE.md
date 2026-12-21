@@ -1,1 +1,2 @@
-AGENTS.md
+@AGENTS.md
+@.agents/harness/claude-code.md

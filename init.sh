@@ -57,7 +57,9 @@ target="$(cd -- "$target_arg" 2>/dev/null && pwd -P)" || die "対象を開けま
 top="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" || die "対象は git リポジトリではありません: $target"
 top="$(cd -- "$top" && pwd -P)"
 [ "$top" = "$target" ] || die "対象は git リポジトリのルートを指定してください: $target"
-[ "$target" != "$src" ] || die "dot-agent 自身には導入できません"
+common_dir() { git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null; }
+src_common="$(common_dir "$src")" && target_common="$(common_dir "$target")" || die "git の情報を読めません"
+[ "$(cd -- "$src_common" && pwd -P)" != "$(cd -- "$target_common" && pwd -P)" ] || die "dot-agent 自身(その worktree を含む)には導入できません"
 source_commit="$(git -C "$src" rev-parse --verify HEAD)" || die "コピー元のコミットが見つかりません"
 
 cd "$target"
@@ -88,7 +90,7 @@ record_safe=1
 if ! safe_path "$record"; then
   conflict "$record"
   record_safe=0
-  if [ "$update" -eq 1 ]; then report_conflicts; exit 2; fi
+  if [ "$update" -eq 1 ]; then die "導入記録がファイルではありません: $record"; fi
 elif [ -f "$record" ]; then
   previous="$(jq -ces '
     select(length == 1) | .[0] | select(
@@ -250,8 +252,13 @@ install_file() {
   next="$(digest "$content")"
   old="$(jq -r --arg path "$to" '.files[$path] // ""' <<< "$previous")"
   if [ -f "$to" ]; then current="$(digest "$to")"; fi
+  if [ "$update" -eq 1 ] && [ -n "$old" ] && [ ! -e "$to" ]; then
+    # 利用者が消したファイルは作り直さない(不要だと判断した設定を勝手に戻さないため)
+    printf '%s\0' "$to" >> "$scratch/deleted"
+    return
+  fi
   if [ "$current" = "$next" ]; then
-    if [ "$update" -eq 1 ] && [ -n "$old" ]; then return; fi
+    :
   elif [ ! -f "$to" ] || { [ "$update" -eq 1 ] && [ "$current" = "$old" ]; }; then
     write_file "$content" "$to" "$file_mode"
   elif [ "$update" -eq 1 ] && [ "$next" = "$old" ]; then
@@ -271,6 +278,7 @@ install_file() {
 
 : > "$scratch/selected"
 : > "$scratch/hashes"
+: > "$scratch/deleted"
 source_content init/manifest.txt > "$scratch/manifest"
 printf '導入先 %s (マージ先 %s / ハーネス %s / 追加モジュール %s)\n' "$target" "$base" "$harness,other" "${modules:-なし}"
 while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
@@ -286,11 +294,10 @@ while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
   entry="$(source_git ls-tree "$source_commit" -- "$path")"
   case "${entry%% *}" in
     040000)
-      source_git ls-files -z -- "$path/" > "$scratch/tracked"
-      while IFS= read -r -d '' file; do
-        entry="$(source_git ls-tree "$source_commit" -- "$file")"
+      source_git ls-tree -r -z "$source_commit" -- "$path/" > "$scratch/tracked"
+      while IFS= read -r -d '' entry; do
         case "${entry%% *}" in
-          100644|100755) install_file "$file" "$policy" "${entry%% *}" ;;
+          100644|100755) install_file "${entry#*$'\t'}" "$policy" "${entry%% *}" ;;
         esac
       done < "$scratch/tracked"
       ;;
@@ -300,16 +307,27 @@ while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
   esac
 done < "$scratch/manifest"
 
+jq -Rrs --argjson old "$previous" '
+  split("\u0000") as $selected | ($old.files | keys) - $selected | .[]
+' "$scratch/selected" > "$scratch/unselected"
 if [ "$update" -eq 1 ]; then
-  jq -Rrs --argjson old "$previous" '
-    split("\u0000") as $selected | ($old.files | keys) - $selected |
-    if length > 0 then "不要になったファイル", (.[] | "  " + .) else empty end
-  ' "$scratch/selected"
+  if [ -s "$scratch/deleted" ]; then
+    printf '利用者が削除したファイル(作り直さず、記録から外しました)\n'
+    tr '\0' '\n' < "$scratch/deleted" | sed 's/^/  /'
+  fi
+  unused=
+  while IFS= read -r path; do
+    if [ -e "$path" ] || [ -L "$path" ]; then unused="$unused  $path"$'\n'; fi
+  done < "$scratch/unselected"
+  if [ -n "$unused" ]; then printf '不要になったファイル(消していません。記録から外しました)\n%s' "$unused"; fi
 fi
 if [ "$record_safe" -eq 1 ]; then
   jq -RSs --argjson old "$previous" --arg source "$source_commit" --arg modules "$modules" \
-    --arg harness "$harness" --arg base "$base" '
+    --arg harness "$harness" --arg base "$base" \
+    --rawfile drop "$scratch/unselected" '
     split("\u0000") as $pairs |
+    ($drop | split("\n") | map(select(length > 0))) as $dropped |
+    ($old | .files |= with_entries(select(.key as $k | $dropped | index($k) | not))) as $old |
     {source: $source, modules: ($modules | split(",")), harness: ($harness | split(",")), base: $base,
      files: (reduce range(0; ($pairs | length) - 1; 2) as $i ($old.files; .[$pairs[$i]] = $pairs[$i+1]))}
   ' "$scratch/hashes" > "$scratch/record"
@@ -354,12 +372,12 @@ setup_issue() {
   elif ! git remote get-url origin >/dev/null 2>&1; then
     printf 'origin がありません。次の内容でセットアップ issue を作成してください。\n'
   else
-    issues="$(gh issue list --state open --search "\"$title\" in:title" --json title --limit 100)"
+    issues="$(env -u GH_REPO gh issue list --state open --search "\"$title\" in:title" --json title --limit 100)"
     duplicate="$(jq -r --arg title "$title" 'any(.[]; .title == $title)' <<< "$issues")"
     if [ "$duplicate" = true ]; then
       printf '既存のセットアップ issue を使います。\n'
     else
-      gh issue create --title "$title" --body-file "$scratch/issue"
+      env -u GH_REPO gh issue create --title "$title" --body-file "$scratch/issue"
     fi
     return
   fi

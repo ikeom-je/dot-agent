@@ -8,7 +8,6 @@ src="$tmp/source"
 target="$tmp/target with spaces"
 outside="$tmp/outside"
 record=.agents/dot-agent.json
-patch=docs/work/init-script/protected.patch
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 expect() { "$@" || fail "$*"; }
@@ -43,9 +42,6 @@ tar -xf "$tmp/source.tar" -C "$src"
 git init -q -b main "$src"
 git -C "$root" diff HEAD -- AGENTS.md docs/process tools/link-agents.sh .agents > "$tmp/working.patch"
 if [ -s "$tmp/working.patch" ]; then git -C "$src" apply "$tmp/working.patch"; fi
-if [ -f "$root/$patch" ] && ! git -C "$src" apply --reverse --check "$root/$patch" 2>/dev/null; then
-  git -C "$src" apply "$root/$patch"
-fi
 for path in init.sh init; do
   if [ -e "$root/$path" ]; then cp -Rp "$root/$path" "$src/"; fi
 done
@@ -165,6 +161,23 @@ expect test -z "$(ls -A "$outside")"
 [[ "$out" == *.claude* && "$out" == *AGENTS.md* && "$out" == *docs/* ]] || fail "$out"
 
 new_target
+ln -s "$outside/new-target" "$target/AGENTS.md.dot-agent.new"
+printf 'original\n' > "$target/AGENTS.md"
+ln -s "$outside/claude" "$target/CLAUDE.md"
+ln -s "$outside/gemini" "$target/GEMINI.md"
+run 2 "$target"
+expect test -z "$(ls -A "$outside")"
+for path in AGENTS.md.dot-agent.new CLAUDE.md GEMINI.md; do expect test -L "$target/$path"; done
+
+new_target
+run 0 "$target" --harness claude
+mkdir -p "$target/.codex"
+printf 'mine\n' > "$target/.codex/config.toml"
+run 2 "$target" --update --harness claude,codex
+contains .codex/config.toml mine
+has .codex/config.toml.dot-agent.new
+
+new_target
 mkdir -p "$target/.claude"
 ln -s "$outside" "$target/.claude/skills"
 run 2 "$target"
@@ -212,10 +225,10 @@ absent "$same_path.dot-agent.new"
 expect test "$(stat -f %m "$target/$same_path")" = "$same_before"
 contains docs/knowledge/insights.md 'local knowledge'
 lacks docs/knowledge/insights.md 'new seed'
-expect jq -e --arg old "$old_conflict" --arg edited "$old_edited" --arg same "$old_same" --arg new "$(hash "$target/$original_path")" '
+expect jq -e --arg old "$old_conflict" --arg edited "$old_edited" --arg now_same "$(hash "$target/$same_path")" --arg new "$(hash "$target/$original_path")" '
   .modules == ["product"] and .harness == ["claude"] and .base == "dev"
   and .files["tools/guard-bash.sh"] == $old and .files["tools/search-knowledge.sh"] == $edited
-  and .files["tools/new-bolt.sh"] == $new and .files["tools/dir-access.sh"] == $same
+  and .files["tools/new-bolt.sh"] == $new and .files["tools/dir-access.sh"] == $now_same
 ' "$target/$record"
 printf 'stale candidate\n' > "$target/$conflict_path.dot-agent.new"
 run 2 "$target" --update
@@ -223,12 +236,25 @@ contains "$conflict_path.dot-agent.new" 'new guard'
 lacks "$conflict_path.dot-agent.new" 'stale candidate'
 cp "$target/$conflict_path.dot-agent.new" "$target/$conflict_path"
 /bin/rm "$target/$conflict_path.dot-agent.new"
+run 0 "$target" --update
+expect jq -e --arg h "$(hash "$target/$conflict_path")" '.files["tools/guard-bash.sh"] == $h' "$target/$record"
+/bin/rm "$target/$edited_path"
+/bin/rm "$target/docs/product/templates/pitch-deck.md"
 run 0 "$target" --update --with '' --harness codex
 has .agents/skills/prfaq/SKILL.md
-[[ "$out" == *不要になったファイル* && "$out" == *docs/product/templates* ]] || fail "$out"
+absent "$edited_path"
+[[ "$out" == *利用者が削除したファイル* && "$out" == *"$edited_path"* ]] || fail "$out"
+[[ "$out" == *不要になったファイル* && "$out" == *docs/product/templates/prfaq.md* ]] || fail "$out"
+[[ "$out" != *pitch-deck.md* ]] || fail "$out"
+expect jq -e --arg e "$edited_path" '(.files | has($e) | not) and (.files | has(".agents/skills/prfaq/SKILL.md") | not)' "$target/$record"
+run 0 "$target" --update
+[[ "$out" != *利用者が削除したファイル* && "$out" != *不要になったファイル* ]] || fail "$out"
 
 new_target
 run 1 "$target" --update
+mkdir -p "$target/$record"
+run 1 "$target" --update
+/bin/rm -r "$target/.agents"
 mkdir "$target/.agents"
 printf '{"files":{}}\n' > "$target/$record"
 run 1 "$target" --update
@@ -244,6 +270,8 @@ mkdir "$target/subdir"
 run 1 "$target/subdir"
 run 1 "$outside"
 run 1 "$src"
+git -C "$src" worktree add -q --detach "$tmp/source-worktree"
+run 1 "$tmp/source-worktree"
 run 1
 run 1 "$target" --unexpected
 run 1 "$target" --harness
@@ -267,6 +295,7 @@ cat > "$tmp/bin/gh" <<'STUB'
 #!/bin/bash
 set -eu
 printf '%s\n' "$*" >> "$GH_TEST_DIR/gh.calls"
+printf '%s\n' "${GH_REPO-unset}" >> "$GH_TEST_DIR/gh.repo"
 case "$1 $2" in
   'issue list')
     if [ -f "$GH_TEST_DIR/gh.title" ]; then
@@ -303,7 +332,8 @@ new_target
   [[ "$out" == *issue* ]] || fail "$out"
   new_target
   git -C "$target" remote add origin https://example.invalid/test/project.git
-  run 0 "$target" --issue --with product --harness agy --base dev
+  GH_REPO=other/project run 0 "$target" --issue --with product --harness agy --base dev
+  expect test "$(sort -u "$tmp/gh.repo")" = unset
   for word in dev agy product '.env.example' '.dot-agent.new' 'CI' 'auto' 'プロジェクト固有'; do
     expect grep -F -- "$word" "$tmp/gh.body"
   done

@@ -14,7 +14,7 @@ description: コミット・push・PR・issue の作成、成果物の公開(art
 | タイミング | コマンド |
 |---|---|
 | コミット前 | `./tools/scan-sensitive.sh scan --staged` |
-| PR 作成前(bolt の収束) | `./tools/scan-sensitive.sh scan --diff origin/<マージ先>` (AGENTS.md の「プロジェクト固有」でマージ先を確認) |
+| PR 作成前(bolt の収束) | `./tools/scan-sensitive.sh scan --diff origin/<マージ先>`(リモートが無ければ `<マージ先>`。マージ先は AGENTS.md の「プロジェクト固有」) |
 | issue・PR 本文、成果物、委譲プロンプトを外に出す前 | 本文を書いたファイル(scratchpad など未追跡で残らない場所)を `./tools/scan-sensitive.sh scan <ファイル>`、または標準入力で `scan` |
 | knowledge dump の前 | `./tools/scan-sensitive.sh scan docs/knowledge/insights.md` |
 

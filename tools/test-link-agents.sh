@@ -101,20 +101,66 @@ run sync
 assert "SKILL.md が消えたスキルのリンクを消す" 0 "$?" ''
 
 printf '# x\n' > "$TEST_ROOT/AGENTS.md"
-ln -s AGENTS.md "$TEST_ROOT/CLAUDE.md"
-printf 'diverged\n' > "$TEST_ROOT/GEMINI.md"
+mkdir -p "$TEST_ROOT/.agents/harness"
+printf '# c\n' > "$TEST_ROOT/.agents/harness/claude-code.md"
+printf '# a\n' > "$TEST_ROOT/.agents/harness/antigravity.md"
 run check
-assert "GEMINI.md が実体なら報告" 1 "$CODE" "$OUT" 'GEMINI.md'
-/bin/rm "$TEST_ROOT/GEMINI.md"; ln -s AGENTS.md "$TEST_ROOT/GEMINI.md"
-run check
-assert "CLAUDE.md・GEMINI.md が AGENTS.md へのリンクなら 0" 0 "$CODE" "$OUT"
-
-/bin/rm "$TEST_ROOT/GEMINI.md"
-run check
+assert "AGENTS.md があるのに CLAUDE.md が無ければ報告" 1 "$CODE" "$OUT" 'CLAUDE.md'
 assert "AGENTS.md があるのに GEMINI.md が無ければ報告" 1 "$CODE" "$OUT" 'GEMINI.md'
 run sync
-[ "$(readlink "$TEST_ROOT/GEMINI.md")" = AGENTS.md ]
-assert "sync は欠けた GEMINI.md のリンクを作る" 0 "$?" ''
+assert "sync で入口がそろう" 0 "$CODE" "$OUT"
+[ ! -L "$TEST_ROOT/CLAUDE.md" ] && grep -qx '@AGENTS.md' "$TEST_ROOT/CLAUDE.md" &&
+  grep -qx '@.agents/harness/claude-code.md' "$TEST_ROOT/CLAUDE.md"
+assert "sync は AGENTS.md と固有ファイルを取り込む CLAUDE.md を作る" 0 "$?" ''
+[ "$(readlink "$TEST_ROOT/GEMINI.md")" = .agents/harness/antigravity.md ]
+assert "sync は GEMINI.md を agy の固有ファイルへのリンクにする" 0 "$?" ''
+run check
+assert "入口がそろっていれば 0" 0 "$CODE" "$OUT"
+
+printf '%s\n' '# 自分で書いた CLAUDE.md' '@AGENTS.md' '@.agents/harness/claude-code.md' '独自の指示' > "$TEST_ROOT/CLAUDE.md"
+run check
+assert "必要な取り込みがある独自の CLAUDE.md はそのまま認める" 0 "$CODE" "$OUT"
+printf '@AGENTS.md\n' > "$TEST_ROOT/CLAUDE.md"
+run check
+assert "固有ファイルを取り込まない CLAUDE.md を報告" 1 "$CODE" "$OUT" 'claude-code.md'
+printf '%s\n' '@AGENTS-md' '@.agents/harness/claude-code.md' > "$TEST_ROOT/CLAUDE.md"
+run check
+assert "AGENTS.md に似た名前の取り込みは認めない" 1 "$CODE" "$OUT" 'CLAUDE.md'
+printf 'diverged\n' > "$TEST_ROOT/CLAUDE.md"
+run check
+assert "AGENTS.md を取り込まない CLAUDE.md を報告" 1 "$CODE" "$OUT" 'CLAUDE.md'
+run sync
+grep -qx 'diverged' "$TEST_ROOT/CLAUDE.md"
+assert "sync は手で書いた CLAUDE.md を書き換えない" 0 "$?" ''
+
+/bin/rm "$TEST_ROOT/CLAUDE.md" "$TEST_ROOT/GEMINI.md"
+ln -s AGENTS.md "$TEST_ROOT/CLAUDE.md"; ln -s AGENTS.md "$TEST_ROOT/GEMINI.md"
+run check
+assert "旧形式(AGENTS.md へのリンク)の CLAUDE.md を報告" 1 "$CODE" "$OUT" 'CLAUDE.md'
+[ "$(printf '%s\n' "$OUT" | grep -c 'CLAUDE.md')" -eq 1 ]
+assert "旧形式の CLAUDE.md は1件だけ報告する" 0 "$?" "$OUT"
+assert "旧形式の GEMINI.md を報告" 1 "$CODE" "$OUT" 'GEMINI.md'
+run sync
+[ ! -L "$TEST_ROOT/CLAUDE.md" ] && grep -qx '@AGENTS.md' "$TEST_ROOT/CLAUDE.md" &&
+  [ "$(readlink "$TEST_ROOT/GEMINI.md")" = .agents/harness/antigravity.md ]
+assert "sync は旧形式の入口を新しい形に移す" 0 "$?" ''
+
+printf 'diverged\n' > "$TEST_ROOT/GEMINI.md.tmp"; /bin/rm "$TEST_ROOT/GEMINI.md"; mv "$TEST_ROOT/GEMINI.md.tmp" "$TEST_ROOT/GEMINI.md"
+run check
+assert "GEMINI.md が実体なら報告" 1 "$CODE" "$OUT" 'GEMINI.md'
+/bin/rm "$TEST_ROOT/GEMINI.md"; run sync
+/bin/rm "$TEST_ROOT/.agents/harness/antigravity.md"
+run check
+assert "固有ファイルが消えて切れた GEMINI.md を報告" 1 "$CODE" "$OUT" 'GEMINI.md'
+run sync
+[ ! -L "$TEST_ROOT/GEMINI.md" ]
+assert "sync は切れた GEMINI.md を消す" 0 "$?" ''
+ln -s /nonexistent/custom.md "$TEST_ROOT/GEMINI.md"
+run sync
+[ "$(readlink "$TEST_ROOT/GEMINI.md")" = /nonexistent/custom.md ]
+assert "sync は管理外の切れたリンクを消さない" 0 "$?" ''
+/bin/rm "$TEST_ROOT/GEMINI.md"
+printf '# a\n' > "$TEST_ROOT/.agents/harness/antigravity.md"; run sync
 
 ln -s ../../.agents/skills/alpha "$TEST_ROOT/.claude/skills/old"
 ln -s ../../.agents/denylist.txt "$TEST_ROOT/.claude/agents/foo.txt"

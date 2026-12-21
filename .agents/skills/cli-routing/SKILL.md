@@ -24,7 +24,7 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 |---|---|
 | Claude Code | `.claude/skills/<name>` と `.claude/agents/<name>.md` の相対シンボリックリンク経由で自動発見 |
 | Codex / Antigravity | `.agents/skills/` をネイティブに自動発見 |
-| DeepSeek Harness など自動発見しない CLI | AGENTS.md の参照表からパスを引き、ファイルを読んで従う |
+| DeepSeek Harness など自動発見しない CLI | AGENTS.md の参照表からパスを引き、ファイルを読んで従う([other.md](../../harness/other.md)) |
 
 スキル・エージェント定義を足したら、`.agents/` に置いてから `./tools/link-agents.sh sync` で Claude Code 用のリンクを作る
 (`.claude/` に実体を置かない。他の CLI から見えなくなり、`link-agents.sh check` が失敗する)。
@@ -36,18 +36,18 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 ## 担当の決め方
 
 1. タスクの**能力領域**を特定する(実装/バルク/調査/マルチモーダル生成/比較チェック・computer use/レビュー…)。
-2. [AGENTS.md のエージェント編成表](../../../AGENTS.md) でその領域の「担当」を引く
+2. [roster.md のエージェント編成表](../../../docs/process/roster.md) でその領域の「担当」を引く
    (担当の定義はあの表が唯一。ここには書かない)。
 3. 下の損益分岐を超えるときだけ委譲する。超えないなら領域に関わらず自分でやる。
 4. 委譲するときは、intent.md の規模(標準/軽量修正)と役割から
-   [AGENTS.md のモデル割り当て](../../../AGENTS.md) のモデルと effort を引く。
+   [roster.md のモデル割り当て](../../../docs/process/roster.md) のモデルと effort を引く。
 
 ## 委譲の損益分岐
 
 委譲には「仕様の書面化+往復+検証」の固定コストがかかる。以下は**委譲しない**:
 
 - 極小タスク(一行修正・typo・リネーム)— 指示を書くより自分で直す方が安い。
-  規模が**軽量修正**のタスク(条件は AGENTS.md「モデル割り当て」)は、intent.md の
+  規模が**軽量修正**のタスク(条件は roster.md「モデル割り当て」)は、intent.md の
   修正内容と完了条件を書面として軽量修正列のモデルに委譲する(spec/plan との兼用は
   [lifecycle.md](../../../docs/process/lifecycle.md) の省略ルール)
 - 判断が重いタスク(要件の解釈、設計のトレードオフ、レビューの採否)— 指揮者の仕事
@@ -73,10 +73,10 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 
 - 試行は**ひとつの委譲先につき合計 `max_delegation_retries` 回まで**
   (次点モデルへの切り替え・プロンプト言い換えによる再試行も1回と数える)。
-- 上限に達したらその委譲先を諦め、**編成表(AGENTS.md)の「代替」列を左から順に**試す。
+- 上限に達したらその委譲先を諦め、**編成表([roster.md](../../../docs/process/roster.md))の「代替」列を左から順に**試す。
   代替経路も同じ上限で数える(失敗し続ける委譲先へのリトライ連打をしない)。
 - **同一委譲先内でも、モデルが非対応・エラー(例: 「要アップグレード」400エラー)なら
-  [AGENTS.md のモデル割り当て](../../../AGENTS.md) の次点を明示指定して再試行する**
+  [roster.md のモデル割り当て](../../../docs/process/roster.md) の次点を明示指定して再試行する**
   (これも1回と数える。「呼び出し方」のモデル指定例を参照)。
 - 最後の代替まで失敗したら、bolt の該当タスクを中断して `escalation_to` に報告する。
 
@@ -87,7 +87,7 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 適用対象は**運用開始後の担当差し替え・領域追加**(テンプレート導入時の初期記入は対象外。
 初期記入は README の導入手順に従い編成表を直接編集してよい)。
 
-1. AGENTS.md のエージェント編成表の「担当」「代替」列を書き換える(領域の行が無ければ追加)。
+1. [roster.md](../../../docs/process/roster.md) のエージェント編成表の「担当」「代替」列を書き換える(領域の行が無ければ追加)。
 2. 下の「呼び出し方」対応に、新担当への呼び出し手段があるか確認する。無ければ
    subagent 定義(`.agents/agents/`。足したら `./tools/link-agents.sh sync`)や利用プラグインを追加・調整する。
 3. 変更理由(どのモデルのどの強みを根拠にしたか)を ADR
@@ -101,7 +101,7 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 
 ### 指揮者が Claude Code のとき(最適経路)
 
-呼び出しには [AGENTS.md のモデル割り当て](../../../AGENTS.md) から、規模×役割のモデルと
+呼び出しには [roster.md のモデル割り当て](../../../docs/process/roster.md) から、規模×役割のモデルと
 effort を明示指定する(未指定だと環境のデフォルトモデルが動き、非対応エラーになることがある)。
 effort の指定先: Claude は `/effort`(ユーザーが決める)、Codex は `model_reasoning_effort`、
 Antigravity はモデルID(`gemini-4-neon-high` のように effort を含む。`--effort` と併用すると
@@ -188,13 +188,13 @@ Bash 全般・どこでもの読み取り・リポジトリとホーム配下と
   プロンプトにモデルと effort を必ず書く)、またはレビューなら上の `codex exec -s read-only` を直接実行する。
   `-m` にモデル、`-c model_reasoning_effort=` に effort を指定し、非対応エラーなら次点を指定して再試行する。
   MCP(`codex mcp-server`)は codex-cli 0.174.0 で無くなったので使わない。
-  画面・画像・スライドの比較チェックは上の `codex exec` の例のように画像を `-i` で渡す(モデルは AGENTS.md の表)。
+  画面・画像・スライドの比較チェックは上の `codex exec` の例のように画像を `-i` で渡す(モデルは roster.md の表)。
 - **Antigravity へ**: `antigravity:delegate` スキル(または antigravity-delegate subagent)。
   Web調査は `antigravity:research`、クロスレビューは `antigravity:review`。
   `agy-delegate -m <モデルID>` で表のモデルを指定し、失敗時は次点を指定する
   (ティア指定 `--tier` とは別軸)。
   マルチモーダル生成(画像・スライド)も同経路で委譲し、成果物は指揮者が実物を開いて検証する。
-  比較チェック・computer use を Antigravity に回すとき(担当とモデルは AGENTS.md の表)も同じ経路を使う。
+  比較チェック・computer use を Antigravity に回すとき(担当とモデルは roster.md の表)も同じ経路を使う。
 - **レビュアーが複数のとき**(標準規模): 表のレビュアーに1件ずつ順番に依頼し、
   指摘を統合してから採否を判断する(往復数は成果物単位で数える。手順は
   [cross-review](../cross-review/SKILL.md))。

@@ -246,9 +246,10 @@ absent "$edited_path"
 [[ "$out" == *利用者が削除したファイル* && "$out" == *"$edited_path"* ]] || fail "$out"
 [[ "$out" == *不要になったファイル* && "$out" == *docs/product/templates/prfaq.md* ]] || fail "$out"
 [[ "$out" != *pitch-deck.md* ]] || fail "$out"
-expect jq -e --arg e "$edited_path" '(.files | has($e) | not) and (.files | has(".agents/skills/prfaq/SKILL.md") | not)' "$target/$record"
+expect jq -e --arg e "$edited_path" '(.files | has($e)) and (.files | has(".agents/skills/prfaq/SKILL.md") | not)' "$target/$record"
 run 0 "$target" --update
-[[ "$out" != *利用者が削除したファイル* && "$out" != *不要になったファイル* ]] || fail "$out"
+absent "$edited_path"
+[[ "$out" != *不要になったファイル* ]] || fail "$out"
 
 new_target
 run 1 "$target" --update

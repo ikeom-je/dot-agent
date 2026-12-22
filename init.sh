@@ -312,14 +312,18 @@ jq -Rrs --argjson old "$previous" '
 ' "$scratch/selected" > "$scratch/unselected"
 if [ "$update" -eq 1 ]; then
   if [ -s "$scratch/deleted" ]; then
-    printf '利用者が削除したファイル(作り直さず、記録から外しました)\n'
+    printf '利用者が削除したファイル(作り直しません)\n'
     tr '\0' '\n' < "$scratch/deleted" | sed 's/^/  /'
   fi
   unused=
   while IFS= read -r path; do
     if [ -e "$path" ] || [ -L "$path" ]; then unused="$unused  $path"$'\n'; fi
   done < "$scratch/unselected"
-  if [ -n "$unused" ]; then printf '不要になったファイル(消していません。記録から外しました)\n%s' "$unused"; fi
+  if [ -n "$unused" ]; then if [ "$dry_run" -eq 1 ]; then
+    printf '不要になったファイル(消しません。記録から外す予定)\n%s' "$unused"
+  else
+    printf '不要になったファイル(消していません。記録から外しました)\n%s' "$unused"
+  fi; fi
 fi
 if [ "$record_safe" -eq 1 ]; then
   jq -RSs --argjson old "$previous" --arg source "$source_commit" --arg modules "$modules" \

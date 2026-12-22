@@ -30,17 +30,24 @@
 
 ## 導入手順
 
-1. このリポジトリを新規プロジェクトにコピー(または clone して `.git` を作り直す)。
-2. [AGENTS.md](AGENTS.md) 末尾の「プロジェクト固有」セクションに、プロダクト概要・技術スタック・
-   ビルド/テストコマンドを記入する(テストコマンドはグリーン判定の正式コマンドになる)。
-   使うモデルの得意領域に合わせて「エージェント編成表」の担当・代替も見直す
-   (例: マルチモーダル生成が強いモデルに画像・スライド系の領域を割り当てる)。
-3. `.codex/config.toml` のモデル指定など、CLI 設定を環境に合わせて調整する。
-4. 案件の性質に合わせて [docs/process/workflows.md](docs/process/workflows.md) から
-   ワークフロープロファイル(design-first / mvp-sprint / pitch-deck 等)を選ぶ。
-5. [docs/knowledge/insights.md](docs/knowledge/insights.md)(このリポジトリでの運用知見)を
-   一読し、不要な項目は削除して自プロジェクトの知見置き場として使う。
-6. `claude` を起動し、「◯◯の bolt を始めたい」と伝える(`bolt` スキルが進行を導く)。
+dot-agent は dotfiles のように手元に1つ置き、プロジェクトごとに `init.sh` で必要なものだけを入れる。
+
+1. **端末ごとに1回** — このリポジトリを clone する(例: `~/dot-agent`)。使うハーネス(Claude Code・Codex・agy)を
+   入れてログインし、auto モードの個人設定を入れる(例は [cli-routing](.agents/skills/cli-routing/SKILL.md) の
+   「権限で止まらないコマンドの書き方」)。
+2. **プロジェクトを作る** — `gh repo create <名前> --private --clone && cd <名前>`(既存のリポジトリでもよい。ルートで実行する)。
+3. **導入する** — `~/dot-agent/init.sh . [--with product] [--harness claude,codex,agy] [--base dev|main] --issue`
+   - `--with product`: 企画・UX のスキルとテンプレート(PRFAQ・UX 調査・ユーザーストーリー・UX 設計)を足す
+   - `--harness`: 使うハーネスの設定と入口だけを入れる(既定は3つすべて)
+   - `--base`: マージ先ブランチ(省略時は dev があれば dev、無ければ main)
+   - `--issue`: 最初のセットアップ issue を作る。`--dry-run` で何をするかだけを表示する
+   - 既存のファイルは上書きせず `<名前>.dot-agent.new` を置く(終了コード 2)。中身を取り込んでから `.new` を消す
+4. **セットアップ issue を進める** — Claude Code で「セットアップ issue を bolt で進めて」と頼む。AGENTS.md の
+   「プロジェクト固有」(技術スタック・正式グリーン判定のテストコマンド)、`.env.example`、マージ先ブランチの保護、
+   CI のひな形をそろえる。
+5. **以後** — 1つの機能につき1つの issue を立て、同じ流れ(AGENTS.md の基本ワークフロー)でマージ先に入れる。
+6. **dot-agent を更新したら** — `~/dot-agent/init.sh . --update`。手を入れていないファイルだけを更新し、
+   手を入れたファイルには `.new` を置く。導入した内容は `.agents/dot-agent.json` に記録される。
 
 ## 全体マップ
 

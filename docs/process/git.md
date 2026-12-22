@@ -14,8 +14,10 @@
 
 - **1 bolt = 1 ブランチ**。命名は issue があれば `bolt/<issue番号>-<topic>`、
   無ければ `bolt/<topic>`(work ディレクトリは `docs/work/<topic>/`。日付は使わない)。
-- main への直接コミットはしない。bolt 開始時に必ずブランチを切る。
-- **worktree を推奨**: 分離した作業ツリーを作る。main を汚さず、並行 bolt の衝突も防げる。
+- マージ先ブランチは AGENTS.md の「プロジェクト固有」に従う。直接コミットはしない。
+  bolt 開始時に必ずブランチを切る。
+- **worktree を推奨**: 分離した作業ツリーを作る。マージ先ブランチに作業途中の変更を入れず、
+  並行 bolt の衝突も防げる。
   置き場所は**メインのリポジトリ直下の `.worktree/`** に統一し、ブランチ名から `bolt/` を
   除いた名前にする(例: `bolt/25-worktree-dir` → `.worktree/25-worktree-dir`)。
   `tools/new-bolt.sh` がこの規則で作る(worktree の中から実行してもメイン基準)。手動なら

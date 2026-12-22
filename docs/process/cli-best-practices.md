@@ -33,7 +33,7 @@ https://note.com/hataraiku/n/n70ca8c2e217a (2026-07-25取得)+
 - **Output Style で報告スタイルを補強** — `.claude/output-styles/` はプロジェクト単位で
   使え、Claude Code 専用機能(Codex/Antigravity は読まない)。既存のコーディング規律を
   消さないため `keep-coding-instructions: true` を必ず付ける(既定 `false`)。
-  [.claude/output-styles/fable-mode.md](../../.claude/output-styles/fable-mode.md) に
+  `.claude/output-styles/fable-mode.md` に
   結論先行・境界意識(状態変更前の証拠確認)・即行動(承認ゲートは除く)を収録した。
   有効化は `/config` でのオプトイン(settings.json での既定化はしていない)。
 - **サブエージェントは継承しない**(fork は例外)。`.agents/agents/` 配下の Claude 実行の

@@ -10,9 +10,9 @@ docs を必要なときに読む。プロジェクト固有の情報は末尾の
 
 | ハーネス | 固有ファイル | 既定役割 |
 |---|---|---|
-| Claude Code | [.agents/harness/claude-code.md](.agents/harness/claude-code.md)(CLAUDE.md から自動で読まれる) | 指揮者 |
-| Codex | [.agents/harness/codex.md](.agents/harness/codex.md)(作業前に読む) | 奏者 |
-| Antigravity(agy)・Gemini CLI | [.agents/harness/antigravity.md](.agents/harness/antigravity.md)(agy は GEMINI.md として自動で読む。Gemini CLI は作業前に読む) | 奏者 |
+| Claude Code | [.agents/harness/claude-code.md](.agents/harness/claude-code.md)(CLAUDE.md から自動で読まれる) | 指揮者 | <!-- harness:claude -->
+| Codex | [.agents/harness/codex.md](.agents/harness/codex.md)(作業前に読む) | 奏者 | <!-- harness:codex -->
+| Antigravity(agy)・Gemini CLI | [.agents/harness/antigravity.md](.agents/harness/antigravity.md)(agy は GEMINI.md として自動で読む。Gemini CLI は作業前に読む) | 奏者 | <!-- harness:agy -->
 | その他(DeepSeek Harness など) | [.agents/harness/other.md](.agents/harness/other.md)(作業前に読む) | 奏者 |
 
 subagent・委譲先として起動されたときは、エージェント定義と委譲プロンプトの役割がこの既定より優先する。
@@ -75,10 +75,11 @@ subagent・委譲先として起動されたときは、エージェント定義
 | 外に出す前 | [sanitize](.agents/skills/sanitize/SKILL.md) |
 | 知見を残す・探す | [docs/knowledge/README.md](docs/knowledge/README.md)。検索は `tools/search-knowledge.sh <キーワード>` |
 | リリース | [release.md](docs/process/release.md) |
-| 企画・UX(PRFAQ・UX調査・ユーザーストーリー・UX設計) | [prfaq](.agents/skills/prfaq/SKILL.md) / [ux-research](.agents/skills/ux-research/SKILL.md) / [user-story](.agents/skills/user-story/SKILL.md) / [ux-design](.agents/skills/ux-design/SKILL.md) |
+| 企画・UX(PRFAQ・UX調査・ユーザーストーリー・UX設計) | [prfaq](.agents/skills/prfaq/SKILL.md) / [ux-research](.agents/skills/ux-research/SKILL.md) / [user-story](.agents/skills/user-story/SKILL.md) / [ux-design](.agents/skills/ux-design/SKILL.md) | <!-- option:product -->
 | 編成の見直し・外部スキルの導入 | [roster-review](.agents/skills/roster-review/SKILL.md) / [skill-install](.agents/skills/skill-install/SKILL.md) |
 | 各ハーネスのベストプラクティス | [cli-best-practices.md](docs/process/cli-best-practices.md) |
-| 成果物のテンプレート | [docs/work/README.md](docs/work/README.md) / [docs/product/templates/](docs/product/templates/) / [docs/design/templates/](docs/design/templates/) |
+| 作業・設計のテンプレート | [docs/work/README.md](docs/work/README.md) / [docs/design/templates/](docs/design/templates/) |
+| プロダクト成果物のテンプレート | [docs/product/templates/](docs/product/templates/) | <!-- option:product -->
 
 ## 記述言語
 
@@ -92,6 +93,7 @@ subagent・委譲先として起動されたときは、エージェント定義
 - バージョニング: SemVer | 日付タグ / リリース固有手順: <リンク> / リリースノートの対象読者:
 -->
 
+- マージ先ブランチ: `main`
 - ドキュメント検証(このリポジトリの正式グリーン判定):
   `./tools/check-links.sh && ./tools/test-check-links.sh && ./tools/link-agents.sh check`
 - 運用は issue ベース(1 bolt = 1 issue、[git.md](docs/process/git.md))。日付ベースの

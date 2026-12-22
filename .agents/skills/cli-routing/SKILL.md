@@ -126,7 +126,7 @@ agy --mode plan --model gemini-4-hydrogen-high -p "<レビュー依頼>" </dev/n
 
 承認待ち・権限エラーで作業が止まらないよう、Claude Code から呼ぶコマンドは次の形にする。
 権限は **credentials・PII の読み込みと、外部送信・push の可能性があるときだけ確認し、それ以外は
-自動実行**にする([.claude/settings.json](../../../.claude/settings.json))。調査→要件→クラウドへのデプロイ→検証を
+自動実行**にする(`.claude/settings.json`)。調査→要件→クラウドへのデプロイ→検証を
 一気に進め、後から人間が確認する運用のため、デプロイ・削除・`sudo` も止めない。
 Bash 全般・どこでもの読み取り・リポジトリとホーム配下と /tmp への書き込みは allow。確認は、
 秘密情報(`.env`・`.env.local`・`.env.production` などの代表的な `.env.*`・鍵・credentials・`~/.ssh` 等)の読み書きを権限ルールの ask で、Bash の秘密情報・push・PR の
@@ -184,7 +184,7 @@ Bash 全般・どこでもの読み取り・リポジトリとホーム配下と
   出力が空になる。レビュー依頼には「シェルコマンドは使わず、ファイル読み取りツールだけを使う」と書き、
   差分は `docs/work/<topic>/` にファイルとして置いてパスで渡す。
 
-- **Codex へ**: `codex-worker` subagent([.agents/agents/codex-worker.md](../../agents/codex-worker.md)。
+- **Codex へ**: `codex-worker` subagent(`.agents/agents/codex-worker.md`)。
   プロンプトにモデルと effort を必ず書く)、またはレビューなら上の `codex exec -s read-only` を直接実行する。
   `-m` にモデル、`-c model_reasoning_effort=` に effort を指定し、非対応エラーなら次点を指定して再試行する。
   MCP(`codex mcp-server`)は codex-cli 0.174.0 で無くなったので使わない。

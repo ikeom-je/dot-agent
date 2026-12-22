@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets/
+.worktree/
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.claude/dir-access.managed.json
+.agents/allowlist.txt
+.agents/sensitive-terms.txt

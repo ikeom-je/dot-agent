@@ -136,7 +136,6 @@ contains AGENTS.md.dot-agent.new 'マージ先ブランチ'
 lacks AGENTS.md.dot-agent.new stale
 contains CLAUDE.md handwritten
 contains .env.example 'custom example'
-absent .env.example.dot-agent.new
 contains tools/link-agents.sh 'exit 99'
 has tools/link-agents.sh.dot-agent.new
 expect test -L "$target/GEMINI.md"
@@ -145,7 +144,32 @@ expect test "$(sed -n '1,3p' "$target/.gitignore")" = "$(printf 'custom\n.env\n#
 expect test "$(grep -Fxc .env "$target/.gitignore")" = 1
 contains .gitignore .worktree/
 lacks .gitignore node_modules/
+
 expect jq -e '.files | has("AGENTS.md") | not' "$target/$record"
+
+new_target
+printf '!.env.example\n' > "$target/.gitignore"
+printf 'KEY=\n' > "$target/.env.example"
+run 2 "$target"
+expect test "$(tail -n 1 "$target/.gitignore")" != '.env.*'
+git -C "$target" check-ignore -q .env.example && fail ".env.example が無視される"
+git -C "$target" check-ignore -q .env || fail ".env が無視されない"
+has .env.example.dot-agent.new
+contains .env.example 'KEY='
+mkdir -p "$tmp/gnu-stat"
+expect git -C "$target" check-ignore -q .env.local
+cp "$target/.gitignore" "$tmp/ignore-before"
+run 2 "$target"
+expect cmp -s "$tmp/ignore-before" "$target/.gitignore"
+# GNU stat の -f はファイルシステムの情報を出して失敗する
+printf '#!/bin/bash\nif [ "$1" = -f ]; then echo "File: filesystem info"; exit 1; fi\nif [ "$1" = -c ] && [ "$2" = %%a ]; then echo 600; exit 0; fi\nexit 1\n' > "$tmp/gnu-stat/stat"
+chmod +x "$tmp/gnu-stat/stat"
+printf 'custom-only' > "$target/.gitignore"
+PATH="$tmp/gnu-stat:$PATH" run 2 "$target"
+contains .gitignore custom-only
+expect grep -Fxq custom-only "$target/.gitignore"
+contains .gitignore .worktree/
+expect test "$(stat -f %Lp "$target/.gitignore")" = 600
 
 new_target
 ln -s "$outside" "$target/.claude"

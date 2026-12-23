@@ -140,7 +140,7 @@ manifest_path() {
     *//*|*/./*|*/../*|*/.[gG][iI][tT]/*|*/.[eE][nN][vV]/*) return 1 ;;
   esac
   case "$path" in
-    .env.example) return 0 ;;
+    .env.example|.env.example.dot-agent.new) return 0 ;;
     .[eE][nN][vV].*|*/.[eE][nN][vV].*) return 1 ;;
   esac
 }
@@ -208,12 +208,17 @@ install_ignore() {
   : > "$existing"
   if [ -f .gitignore ]; then
     cat .gitignore > "$existing"
-    mode="$(stat -f %Lp .gitignore)"
+    # GNU stat は -f を別の意味で受け付けて標準出力を汚すので、BSD が何も出さずに失敗する -c を先に試す
+    mode="$(stat -c %a .gitignore 2>/dev/null || stat -f %Lp .gitignore)"
   fi
   : > "$scratch/missing-ignore"
+  local added=0
   while IFS= read -r line || [ -n "$line" ]; do
-    if ! grep -Fx -- "$line" "$existing" >/dev/null && ! grep -Fx -- "$line" "$scratch/missing-ignore" >/dev/null; then
+    if [ "${line#!}" = "$line" ] && grep -Fx -- "$line" "$scratch/missing-ignore" >/dev/null; then continue; fi
+    # 否定ルールは後ろにある行にしか効かないので、行を足したあとは既にある否定ルールも続けて足し直す
+    if { [ "$added" -eq 1 ] && [ "${line#!}" != "$line" ]; } || ! grep -Fx -- "$line" "$existing" >/dev/null; then
       printf '%s\n' "$line" >> "$scratch/missing-ignore"
+      added=1
     fi
   done < "$scratch/content"
   [ -s "$scratch/missing-ignore" ] || return 0

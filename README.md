@@ -8,7 +8,7 @@
 ## 前提ツール
 
 - **必須はエージェントCLIどれか1つ**(既定編成なら Claude Code)。
-- 委譲先(Codex の MCP 連携、Antigravity プラグイン等)は**無くても始められる**:
+- 委譲先(Codex の `codex exec`、Antigravity の `agy` やプラグイン等)は**無くても始められる**:
   エージェント編成表([roster.md](docs/process/roster.md))の「代替」列に従い、検索は指揮者自身の WebSearch、
   実装は指揮者が自分で行う。レビューは cross-reviewer subagent(別コンテキスト)で行い、
   同モデルレビューになる旨を記録する(review.md のフォールバック規定)。委譲先を後から足すときは

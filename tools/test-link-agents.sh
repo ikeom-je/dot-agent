@@ -28,9 +28,9 @@ run() { # 結果を OUT と CODE に入れる
 mkdir -p "$TEST_ROOT/.agents/harness"
 printf '# c\n' > "$TEST_ROOT/.agents/harness/claude-code.md"
 mkdir -p "$TEST_ROOT/.agents/skills/alpha" "$TEST_ROOT/.agents/skills/beta" "$TEST_ROOT/.agents/agents"
-printf -- '---\nname: alpha\n---\n' > "$TEST_ROOT/.agents/skills/alpha/SKILL.md"
-printf -- '---\nname: beta\n---\n' > "$TEST_ROOT/.agents/skills/beta/SKILL.md"
-printf -- '---\nname: worker\n---\n' > "$TEST_ROOT/.agents/agents/worker.md"
+printf -- '---\nname: alpha\ndescription: alpha のとき\n---\n' > "$TEST_ROOT/.agents/skills/alpha/SKILL.md"
+printf -- '---\nname: beta\ndescription: beta のとき\n---\n' > "$TEST_ROOT/.agents/skills/beta/SKILL.md"
+printf -- '---\nname: worker\ndescription: worker のとき\n---\n' > "$TEST_ROOT/.agents/agents/worker.md"
 
 run check
 assert "リンクが無ければ check は 1" 1 "$CODE" "$OUT" '.claude/skills/alpha'
@@ -93,7 +93,7 @@ assert "正本と同名の管理外リンクは衝突として報告" 1 "$CODE" 
 assert "同名の管理外リンクを置き換えない" 0 "$?" ''
 /bin/rm "$TEST_ROOT/.claude/skills/alpha"; ln -s ../../.agents/skills/alpha "$TEST_ROOT/.claude/skills/alpha"
 
-mkdir -p "$TEST_ROOT/.agents/skills/gamma"; printf 'x\n' > "$TEST_ROOT/.agents/skills/gamma/SKILL.md"
+mkdir -p "$TEST_ROOT/.agents/skills/gamma"; printf -- '---\nname: gamma\ndescription: g\n---\n' > "$TEST_ROOT/.agents/skills/gamma/SKILL.md"
 run sync
 /bin/rm "$TEST_ROOT/.agents/skills/gamma/SKILL.md"
 run check
@@ -208,6 +208,79 @@ run sync
 assert "agy のみでも同期できる" 0 "$CODE" "$OUT"
 [ ! -e "$TEST_ROOT/.claude" ] && [ ! -e "$TEST_ROOT/CLAUDE.md" ] && [ -L "$TEST_ROOT/GEMINI.md" ]
 assert "agy のみなら GEMINI.md だけを作る" 0 "$?" ''
+
+# frontmatter はどのハーネスでも検査する(Codex・agy は name と description でスキルを見つける)
+mkdir -p "$TEST_ROOT/.agents/skills/delta"
+printf -- '---\nname: delta\n---\n本文\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "description の無いスキルを報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription:\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "description が空のスキルを報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: other\ndescription: d\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "name がディレクトリ名と違うスキルを報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- 'name: delta\ndescription: d\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "frontmatter の無いスキルを報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\n---\ndescription: 本文にある\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "frontmatter の外の description は数えない" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: "delta"\ndescription: >-\n  複数行の説明\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "引用符付きの name と複数行の description は通す" 0 "$CODE" "$OUT"
+printf -- "---\nname: 'delta'\ndescription: |\n\n---\n" > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "中身の無い複数行の description を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- "---\nname: 'delta'\ndescription: |\n  説明\n---\n" > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "一重引用符の name も通す" 0 "$CODE" "$OUT"
+printf -- '---\r\nname: delta\r\ndescription: d\r\n---\r\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "CRLF の正しいスキルは通す" 0 "$CODE" "$OUT"
+printf -- '\357\273\277---\nname: delta\ndescription: d\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "BOM 付きの正しいスキルは通す" 0 "$CODE" "$OUT"
+printf -- '---\nname: delta\ndescription: >-\n\n  説明\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "複数行の description の前の空行は許す" 0 "$CODE" "$OUT"
+printf -- '---\nname: \"delta\" # スキル名\ndescription: d # 説明\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "name の後ろのコメントは許す" 0 "$CODE" "$OUT"
+printf -- '---\nname: delta\ndescription: \"  \"\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "空の引用符の description を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: # TODO\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "コメントだけの description を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: null\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "null の description を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: \"delta\x27\ndescription: d\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "左右の引用符が違う name を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: d\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "閉じていない frontmatter を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: "delta"\x27\ndescription: d\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "閉じ引用符の後ろに余計な文字がある name を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: NULL # TODO\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "大文字の NULL の description を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: "|"\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "引用符で囲んだ | は説明として数える" 0 "$CODE" "$OUT"
+printf -- '---\nname: delta\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run sync
+assert "sync でも frontmatter を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: d\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+printf -- '---\nname: boss\ndescription: d\n---\n' > "$TEST_ROOT/.agents/agents/worker.md"
+run check
+assert "name がファイル名と違うエージェント定義を報告" 1 "$CODE" "$OUT" '.agents/agents/worker.md'
+printf -- '---\nname: worker\ndescription: worker のとき\n---\n' > "$TEST_ROOT/.agents/agents/worker.md"
+run check
+assert "直せば check は 0" 0 "$CODE" "$OUT"
 
 run bogus
 assert "不正な引数は 2" 2 "$CODE" "$OUT"

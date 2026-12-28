@@ -2,7 +2,8 @@
 # 正本 .agents/skills/<name>/ と .agents/agents/<name>.md を、Claude Code が読む .claude/ 配下へ相対シンボリックリンクで出す。
 # 使い方: tools/link-agents.sh check   … 過不足・リンク先違いを一覧にして終了コード 1
 #         tools/link-agents.sh sync    … リンクを作り直し、正本の無いリンクを消す(リンクでない実体は消さずに 1)
-#         どちらも入口(CLAUDE.md は @AGENTS.md を取り込む、GEMINI.md は .agents/harness/antigravity.md へのリンク)を検査する
+#         どちらも入口(CLAUDE.md は @AGENTS.md を取り込む、GEMINI.md は .agents/harness/antigravity.md へのリンク)と、
+#         正本の frontmatter(name が名前と同じ・description がある)を検査する
 set -u
 
 usage() { echo "usage: $0 check|sync" >&2; exit 2; }
@@ -103,6 +104,52 @@ sync_claude_entry() {
     report "入口が無い" CLAUDE.md
   fi
 }
+
+# <file> <name>: 先頭の frontmatter に name(ファイル・ディレクトリ名と同じ)と空でない description があるか。
+# Codex・agy はこの2つでスキルを見つけるので、ハーネスを問わず検査する
+check_frontmatter() {
+  local file="$1" expected="$2" found
+  # YAML を完全には解析しない。CRLF・BOM・引用符・末尾のコメント・複数行(| と >)だけを扱う
+  found="$(awk -v bom="$(printf '\357\273\277')" '
+    function scalar(v,   q, rest, end) {
+      sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v)
+      q = substr(v, 1, 1)
+      if (q == "\"" || q == "\047") {
+        rest = substr(v, 2); end = index(rest, q)
+        if (end == 0) return ""
+        if (substr(rest, end + 1) !~ /^([[:space:]]+#.*)?[[:space:]]*$/) return ""
+        v = substr(rest, 1, end - 1); sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v); return v
+      }
+      if (v ~ /^#/) return ""
+      sub(/[[:space:]]+#.*$/, "", v)
+      if (tolower(v) == "null" || v == "~") return ""
+      return v
+    }
+    { sub(/\r$/, "") }
+    NR == 1 { sub("^" bom, ""); if ($0 != "---") exit; next }
+    $0 == "---" { closed = 1; exit }
+    pending { if ($0 ~ /^[[:space:]]*$/) next; if ($0 ~ /^[[:space:]]+[^[:space:]]/) desc = "ok"; pending = 0 }
+    /^name:/ { v = $0; sub(/^name:/, "", v); name = scalar(v) }
+    /^description:/ {
+      v = $0; sub(/^description:[[:space:]]*/, "", v)
+      quoted = (v ~ /^["\047]/); v = scalar(v)
+      if (!quoted && v ~ /^[>|][-+0-9]*$/) pending = 1; else if (v != "") desc = "ok"
+    }
+    END { if (closed) print name "\t" desc }
+  ' "$file")"
+  if [ -z "$found" ]; then report "先頭に frontmatter(--- で始まり --- で閉じる)が無い" "$file"; return; fi
+  [ "${found%%$'\t'*}" = "$expected" ] || report "frontmatter の name が名前($expected)と違う" "$file"
+  [ "${found#*$'\t'}" = ok ] || report "frontmatter に description が無い" "$file"
+}
+
+for skill in .agents/skills/*/SKILL.md; do
+  [ -f "$skill" ] || continue
+  name="${skill%/SKILL.md}"; check_frontmatter "$skill" "${name##*/}"
+done
+for definition in .agents/agents/*.md; do
+  [ -f "$definition" ] || continue
+  name="${definition##*/}"; check_frontmatter "$definition" "${name%.md}"
+done
 
 if [ -f .agents/harness/claude-code.md ]; then
   sync_claude_links .claude/skills .agents/skills

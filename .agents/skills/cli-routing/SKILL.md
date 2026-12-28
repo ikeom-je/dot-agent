@@ -28,6 +28,12 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
 
 スキル・エージェント定義を足したら、`.agents/` に置いてから `./tools/link-agents.sh sync` で Claude Code 用のリンクを作る
 (`.claude/` に実体を置かない。他の CLI から見えなくなり、`link-agents.sh check` が失敗する)。
+正本の先頭には frontmatter を書く。`name` はディレクトリ名(エージェント定義は `.md` を除いたファイル名)と同じにし、
+`description` にはいつ使うかを書く(CLI はこの2つでスキルを選ぶ。`link-agents.sh check` は name の一致と、description が
+空でないことだけを検査する)。
+シンボリックリンクを作れない環境(Windows で git の `core.symlinks` が無効など)では、開発者モードを有効にして
+`git config --global core.symlinks true` にしてから clone し直す。それができなければ、Claude Code にもスキルを AGENTS.md の
+参照表から読ませる(`.claude/` にコピーを置くと正本とずれる)。
 
 - **スキル**: 自動発見する CLI はそのまま使う。しない CLI は上の表のとおりファイルを読んで従う。
 - **エージェント定義**: frontmatter の `tools:`(Claude Code 固有)は無視し、

@@ -262,6 +262,15 @@ assert "左右の引用符が違う name を報告" 1 "$CODE" "$OUT" '.agents/sk
 printf -- '---\nname: delta\ndescription: d\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
 run check
 assert "閉じていない frontmatter を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: "delta"\x27\ndescription: d\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "閉じ引用符の後ろに余計な文字がある name を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: NULL # TODO\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "大文字の NULL の description を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'
+printf -- '---\nname: delta\ndescription: "|"\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
+run check
+assert "引用符で囲んだ | は説明として数える" 0 "$CODE" "$OUT"
 printf -- '---\nname: delta\n---\n' > "$TEST_ROOT/.agents/skills/delta/SKILL.md"
 run sync
 assert "sync でも frontmatter を報告" 1 "$CODE" "$OUT" '.agents/skills/delta/SKILL.md'

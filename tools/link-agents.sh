@@ -117,11 +117,12 @@ check_frontmatter() {
       if (q == "\"" || q == "\047") {
         rest = substr(v, 2); end = index(rest, q)
         if (end == 0) return ""
+        if (substr(rest, end + 1) !~ /^([[:space:]]+#.*)?[[:space:]]*$/) return ""
         v = substr(rest, 1, end - 1); sub(/^[[:space:]]+/, "", v); sub(/[[:space:]]+$/, "", v); return v
       }
       if (v ~ /^#/) return ""
       sub(/[[:space:]]+#.*$/, "", v)
-      if (v == "null" || v == "~") return ""
+      if (tolower(v) == "null" || v == "~") return ""
       return v
     }
     { sub(/\r$/, "") }
@@ -129,7 +130,11 @@ check_frontmatter() {
     $0 == "---" { closed = 1; exit }
     pending { if ($0 ~ /^[[:space:]]*$/) next; if ($0 ~ /^[[:space:]]+[^[:space:]]/) desc = "ok"; pending = 0 }
     /^name:/ { v = $0; sub(/^name:/, "", v); name = scalar(v) }
-    /^description:/ { v = $0; sub(/^description:/, "", v); v = scalar(v); if (v ~ /^[>|][-+0-9]*$/) pending = 1; else if (v != "") desc = "ok" }
+    /^description:/ {
+      v = $0; sub(/^description:[[:space:]]*/, "", v)
+      quoted = (v ~ /^["\047]/); v = scalar(v)
+      if (!quoted && v ~ /^[>|][-+0-9]*$/) pending = 1; else if (v != "") desc = "ok"
+    }
     END { if (closed) print name "\t" desc }
   ' "$file")"
   if [ -z "$found" ]; then report "先頭に frontmatter(--- で始まり --- で閉じる)が無い" "$file"; return; fi

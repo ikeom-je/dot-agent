@@ -347,4 +347,37 @@ OUT="$(cd "$legacy" && unset SCAN_SENSITIVE_DIR && /bin/bash "$SCRIPT" scan f 2>
 assert "旧パスの語句リストだけがあると止める" 2 "$CODE" "$OUT" '.agents/sensitive-terms.txt'
 cd "$TEST_ROOT" || exit 1
 
+git init -q -b main "$TEST_ROOT/commits" || exit 1
+cd "$TEST_ROOT/commits" || exit 1
+git config user.name test && git config user.email test@example.com || exit 1
+printf '%s\n' '*.dat binary' > .gitattributes
+printf '%s\n' "$aws" > 'root [sample].dat'
+printf '%s sensitive-scan:allow\nbody\n%s\n' "$begin" "$end" > key.txt
+git add . && git commit -qm initial || exit 1
+run scan --commits HEAD
+assert "commits は初回コミットのバイナリ属性付きテキストも検査" 1 "$CODE" "$OUT" 'root [sample].dat:1: AWS_KEY'
+run scan --commits HEAD ^HEAD
+assert "commits は除外されたコミットを検査しない" 0 "$CODE" "$OUT$ERR"
+for option in '' missing-ref; do
+  if [ -n "$option" ]; then run scan --commits "$option"
+  else run scan --commits
+  fi
+  assert "commits の不正な指定は2 ($option)" 2 "$CODE" "$ERR"
+done
+
+printf '%s\n' "$github" > staged.dat
+git add staged.dat || exit 1
+run scan --staged
+assert "staged はバイナリ属性付きテキストも検査" 1 "$CODE" "$OUT" 'staged.dat:1: GITHUB_TOKEN'
+printf '%s\n' "$begin" >> key.txt
+git add key.txt && git commit -qm add-begin || exit 1
+printf '%s sensitive-scan:allow\nbody\n%s\n%s\nnew body\n%s\n' "$begin" "$end" "$begin" "$end" > key.txt
+git add key.txt && git commit -qm complete-key || exit 1
+printf 'clean\n' > key.txt
+git add key.txt && git commit -qm remove-key || exit 1
+run scan --commits HEAD~1 ^HEAD~2
+assert "commits は追加行を含む鍵ブロックを当時のファイルで検査" 1 "$CODE" "$OUT" 'key.txt:5: PRIVATE_KEY'
+run scan --commits HEAD ^HEAD~1
+assert "commits は削除行を検査しない" 0 "$CODE" "$OUT$ERR"
+
 [ "$FAILED" -eq 0 ] && echo 'ALL TESTS PASSED' || { echo 'TESTS FAILED'; exit 1; }

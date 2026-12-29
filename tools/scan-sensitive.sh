@@ -14,6 +14,7 @@ case "$command_name" in
     case "${1:-}" in
       --staged) [ "$#" -eq 1 ] || invalid; mode=staged; shift ;;
       --diff) [ "$#" -eq 2 ] && [ -n "$2" ] || invalid; mode=diff; base="$2"; shift 2 ;;
+      --commits) [ "$#" -ge 2 ] || invalid; mode=commits; shift ;;
       --) shift ;;
       -?*) invalid ;;
     esac
@@ -381,6 +382,45 @@ process() {
   fi
 }
 
+scan_changes() {
+  local snapshot="$1" path file_mode rest source
+  shift
+  local diff_options=(--no-ext-diff --no-textconv --no-renames --text --no-color)
+  git --literal-pathspecs "$@" "${diff_options[@]}" --name-only -z -- > "$stage/files" 2>"$stage/error" || invalid
+  while IFS= read -r -d '' path; do
+    case "$mode" in
+      staged)
+        git --literal-pathspecs ls-files --stage -- "$path" > "$stage/entry" 2>"$stage/error" || invalid
+        source=":$path"
+        ;;
+      commits)
+        git --literal-pathspecs ls-tree "$snapshot" -- "$path" > "$stage/entry" 2>"$stage/error" || invalid
+        source="$snapshot:$path"
+        ;;
+      diff)
+        [ -f "$path" ] && [ ! -L "$path" ] || continue
+        ;;
+    esac
+    if [ "$mode" != diff ]; then
+      IFS=' ' read -r file_mode rest < "$stage/entry" || continue
+      case "$file_mode" in 100644|100755) ;; *) continue ;; esac
+    fi
+    git --literal-pathspecs "$@" "${diff_options[@]}" --unified=0 --output-indicator-new=+ -- "$path" > "$stage/patch" 2>"$stage/error" || invalid
+    awk '
+      /^@@ / { split($3,a,","); number=substr(a[1],2)+0; hunk=1; next }
+      hunk && /^\+/ { print number; number++; next }
+      hunk && /^ / { number++ }
+    ' "$stage/patch" > "$stage/lines" || invalid
+    [ -s "$stage/lines" ] || continue
+    if [ "$mode" != diff ]; then
+      git cat-file blob "$source" > "$stage/blob" 2>"$stage/error" || invalid
+      process "$stage/blob" "$path" "$stage/lines"
+    else
+      process "$path" "$path" "$stage/lines"
+    fi
+  done < "$stage/files"
+}
+
 if [ "$mode" = files ]; then
   if [ "$#" -eq 0 ]; then
     cat > "$stage/stdin" || invalid
@@ -391,41 +431,25 @@ if [ "$mode" = files ]; then
 else
   root=$(git rev-parse --show-toplevel 2>/dev/null) || invalid
   cd "$root" || invalid
-  diff_args=()
-  if [ "$mode" = staged ]; then diff_args=(--cached)
-  else
-    git rev-parse --verify --end-of-options "$base^{commit}" > /dev/null 2>&1 || invalid
-    diff_args=("$base")
-  fi
-  git diff --no-ext-diff --no-textconv --no-renames --name-only -z "${diff_args[@]}" -- > "$stage/files" 2>"$stage/error" || invalid
-  while IFS= read -r -d '' path; do
-    if [ "$mode" = staged ]; then
-      git ls-files --stage -- "$path" > "$stage/entry" 2>"$stage/error" || invalid
-      IFS=' ' read -r file_mode rest < "$stage/entry" || continue
-      case "$file_mode" in 100644|100755) ;; *) continue ;; esac
-    else
-      [ -f "$path" ] && [ ! -L "$path" ] || continue
-    fi
-    git diff --no-ext-diff --no-textconv --no-renames --unified=0 "${diff_args[@]}" -- "$path" > "$stage/patch" 2>"$stage/error" || invalid
-    awk '
-      /^@@ / { split($3,a,","); number=substr(a[1],2)+0; hunk=1; next }
-      hunk && /^\+/ { print number; number++; next }
-      hunk && /^ / { number++ }
-    ' "$stage/patch" > "$stage/lines" || invalid
-    [ -s "$stage/lines" ] || continue
-    if [ "$mode" = staged ]; then
-      git show ":$path" > "$stage/index" 2>"$stage/error" || invalid
-      process "$stage/index" "$path" "$stage/lines"
-    else
-      process "$path" "$path" "$stage/lines"
-    fi
-  done < "$stage/files"
-  if [ "$mode" = diff ]; then
-    git ls-files --others --exclude-standard -z > "$stage/files" 2>"$stage/error" || invalid
-    while IFS= read -r -d '' path; do
-      [ -f "$path" ] && [ ! -L "$path" ] || continue
-      process "$path" "$path"
-    done < "$stage/files"
-  fi
+  case "$mode" in
+    staged) scan_changes '' diff --cached ;;
+    commits)
+      git rev-list "$@" -- > "$stage/commits" 2>"$stage/error" || invalid
+      while IFS= read -r commit; do
+        [[ "$commit" =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]] || invalid
+        # 親のないコミットやマージで導入された行も、検査対象に含める必要がある。
+        scan_changes "$commit" diff-tree --root --diff-merges=first-parent -r --no-commit-id "$commit"
+      done < "$stage/commits"
+      ;;
+    diff)
+      git rev-parse --verify --end-of-options "$base^{commit}" > /dev/null 2>&1 || invalid
+      scan_changes '' diff "$base"
+      git ls-files --others --exclude-standard -z > "$stage/files" 2>"$stage/error" || invalid
+      while IFS= read -r -d '' path; do
+        [ -f "$path" ] && [ ! -L "$path" ] || continue
+        process "$path" "$path"
+      done < "$stage/files"
+      ;;
+  esac
 fi
 exit "$result"

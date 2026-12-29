@@ -89,6 +89,12 @@ dot-agent は dotfiles のように手元に1つ置き、プロジェクトご�
   参照が毎回止まり、シェルが解析できないコマンドも必ず確認になるため)。
 - `.codex/config.toml` — worker 用途のため `workspace-write` サンドボックス+ネットワーク遮断。
   モデルと effort の既定値は roster.md「モデル割り当て」の標準規模・実装に合わせてある。
+- `.codex/hooks.json` / `.agents/hooks.json` — Codex・Antigravity の PreToolUse フックから
+  `tools/guard-bash.sh` を呼び、秘密情報に触れるコマンド・push・PR マージ・外部送信を拒否する。
+  Codex のプロジェクトフックは初回と `hooks.json` の更新後に信頼の承認が必要。
+- 共通ガードの対象はシェル実行(Claude Code の Bash・Codex の Bash・Antigravity の run_command)。
+  MCP や専用のファイルツールは対象外。Claude Code のファイルツールでは権限ルールの ask が秘密情報を保護する。
+- コミット・push の内容を検査する Git hook の設定は [git.md](docs/process/git.md#git-hook-の有効化) を参照。
 - `.gemini/settings.json` — Gemini CLI 用(agy は読まない)。AGENTS.md をコンテキストとして読み、自動承認は off、
   破壊的コマンドを除外する例。
 

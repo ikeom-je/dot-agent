@@ -75,6 +75,32 @@ fi
 
 git worktree add "$WORKTREE" -b "$BRANCH" || { echo "エラー: worktree の作成に失敗しました" >&2; exit 1; }
 
+HOOKS_PATH=$(git -C "$WORKTREE" config --get core.hooksPath)
+case "$?" in
+  0)
+    if [ "$HOOKS_PATH" != .githooks ]; then
+      echo "案内: core.hooksPath の設定を維持し、既存の hook から .githooks/pre-commit と .githooks/pre-push を呼び出してください。" >&2
+      echo "pre-push の呼び出しには Git から受け取った引数と標準入力を渡してください。" >&2
+    else
+      for HOOK in pre-commit pre-push; do
+        [ -x "$WORKTREE/.githooks/$HOOK" ] || echo "警告: 作成した worktree に実行可能な .githooks/$HOOK がありません。" >&2
+      done
+    fi
+    ;;
+  1)
+    # core.hooksPath を設定すると .git/hooks/ の hook は動かなくなるので、使っていれば切り替えを勧めない
+    EXISTING_HOOKS=$(find -L "$(git rev-parse --git-common-dir)/hooks" -maxdepth 1 -type f -perm -u+x ! -name '*.sample' 2>/dev/null | head -1)
+    if [ -n "$EXISTING_HOOKS" ]; then
+      echo "案内: .git/hooks/ の既存の hook から .githooks/pre-commit と .githooks/pre-push を呼び出してください(core.hooksPath を設定すると既存の hook が動かなくなります)。" >&2
+    else
+      echo "案内: Git hook を有効にするには、リポジトリで git config core.hooksPath .githooks を実行してください。" >&2
+    fi
+    ;;
+  *)
+    echo "警告: core.hooksPath の設定を確認できませんでした。" >&2
+    ;;
+esac
+
 # gitignore 済みの個人ファイルは worktree に引き継がれない。コピーすると秘密情報が複製され
 # 更新もずれるため、メイン側へのシンボリックリンクにする(追跡済みのファイルは worktree に既にある)
 # パターンは引用して外側で展開させない(実行ディレクトリ基準で展開されるため)。内側で REPO_ROOT 基準に展開する

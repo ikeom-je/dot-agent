@@ -397,5 +397,16 @@ sync_links
 report_conflicts
 if [ "$issue" -eq 1 ]; then source_content init/setup-issue.md > "$scratch/issue-template"; fi
 setup_issue
+if [ "$dry_run" -eq 0 ] && [ -d "$target/.githooks" ]; then
+  hooks_path="$(git -C "$target" config --get core.hooksPath || true)"
+  existing_hooks="$(find -L "$(git -C "$target" rev-parse --path-format=absolute --git-common-dir)/hooks" -maxdepth 1 -type f -perm -u+x ! -name '*.sample' 2>/dev/null | head -1 || true)"
+  if [ -n "$hooks_path" ] && [ "$hooks_path" != .githooks ]; then
+    printf '案内: core.hooksPath(%s)の hook から .githooks/pre-commit と .githooks/pre-push を呼ぶと、コミット・push 時の秘密情報の検査が有効になります。\n' "$hooks_path"
+  elif [ -z "$hooks_path" ] && [ -n "$existing_hooks" ]; then
+    printf '案内: .git/hooks/ の既存の hook から .githooks/pre-commit と .githooks/pre-push を呼ぶと、コミット・push 時の秘密情報の検査が有効になります(core.hooksPath を設定すると既存の hook が動かなくなります)。\n'
+  elif [ -z "$hooks_path" ]; then
+    printf '案内: コミット・push 時の秘密情報の検査は、対象で git config core.hooksPath .githooks を実行すると有効になります。\n'
+  fi
+fi
 printf '次にセットアップ issue の項目を進めてください。\n'
 exit "$status"

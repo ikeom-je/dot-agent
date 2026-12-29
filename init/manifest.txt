@@ -30,6 +30,7 @@ core	tools/search-knowledge.sh
 core	tools/link-agents.sh
 core	tools/guard-bash.sh
 core	tools/dir-access.sh
+core	.githooks
 core	init/gitignore
 core	init/insights.md	seed
 product	.agents/skills/prfaq
@@ -42,6 +43,8 @@ harness:claude	.agents/harness/claude-code.md
 harness:claude	.claude/settings.json
 harness:codex	.agents/harness/codex.md
 harness:codex	.codex/config.toml
+harness:codex	.codex/hooks.json
 harness:codex	.agents/agents/codex-worker.md
 harness:agy	.agents/harness/antigravity.md
 harness:agy	.gemini/settings.json
+harness:agy	.agents/hooks.json

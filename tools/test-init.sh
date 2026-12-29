@@ -60,7 +60,11 @@ run 0 "$target"
 for path in AGENTS.md .env.example .gitignore .agents/LICENSE.dot-agent \
   .agents/harness/{claude-code,codex,antigravity,other}.md .claude/settings.json \
   .codex/config.toml .gemini/settings.json CLAUDE.md GEMINI.md \
-  docs/design/templates/adr.md docs/knowledge/insights.md tools/new-bolt.sh "$record"; do has "$path"; done
+  docs/design/templates/adr.md docs/knowledge/insights.md tools/new-bolt.sh "$record" \
+  .githooks/pre-commit .githooks/pre-push .codex/hooks.json .agents/hooks.json; do has "$path"; done
+expect test -x "$target/.githooks/pre-commit"
+expect test -x "$target/.githooks/pre-push"
+[[ "$out" == *"core.hooksPath .githooks"* ]] || fail "git hook の案内が無い: $out"
 for path in .agents/skills/prfaq .env .env.local README.md LICENSE tools/test-init.sh \
   tools/check-links.sh .claude/settings.local.json .claude/output-styles .agents/allowlist.txt \
   .agents/skills/bolt/untracked .agents/skills/bolt/source-link docs/product; do absent "$path"; done
@@ -93,18 +97,35 @@ has docs/product/templates/pitch-deck.md
 contains AGENTS.md '[ux-design]'
 linked
 
+new_target
+printf '#!/bin/sh\nexit 0\n' > "$target/.git/hooks/pre-commit"; chmod +x "$target/.git/hooks/pre-commit"
+run 0 "$target"
+[[ "$out" == *"既存の hook"* && "$out" != *"core.hooksPath .githooks を実行"* ]] || fail "既存の hook の案内が無い: $out"
+new_target
+printf '#!/bin/sh\nexit 0\n' > "$target/shared-hook"; chmod +x "$target/shared-hook"
+ln -s ../../shared-hook "$target/.git/hooks/pre-push"
+run 0 "$target"
+[[ "$out" == *"既存の hook"* ]] || fail "シンボリックリンクの既存の hook の案内が無い: $out"
+new_target
+git -C "$target" config core.hooksPath custom-hooks
+run 0 "$target"
+[[ "$out" == *"core.hooksPath(custom-hooks)"* ]] || fail "別の hooksPath の案内が無い: $out"
+expect test "$(git -C "$target" config core.hooksPath)" = custom-hooks
+new_target
+run 0 "$target" --dry-run
+[[ "$out" != *"core.hooksPath"* ]] || fail "dry-run で hook を案内した: $out"
 for harness in claude codex agy; do
   new_target
   run 0 "$target" --harness "$harness"
   linked
   case "$harness" in
     claude)
-      for path in .codex .gemini .agents/harness/{codex,antigravity}.md .agents/agents/codex-worker.md GEMINI.md; do absent "$path"; done
+      for path in .codex .gemini .agents/harness/{codex,antigravity}.md .agents/agents/codex-worker.md GEMINI.md .agents/hooks.json; do absent "$path"; done
       lacks AGENTS.md '| Codex |'
       lacks AGENTS.md '| Antigravity'
       ;;
-    codex) absent CLAUDE.md; absent .claude; absent GEMINI.md; has .codex/config.toml ;;
-    agy) absent CLAUDE.md; absent .claude; absent .codex; has GEMINI.md ;;
+    codex) absent CLAUDE.md; absent .claude; absent GEMINI.md; absent .agents/hooks.json; has .codex/config.toml; has .codex/hooks.json ;;
+    agy) absent CLAUDE.md; absent .claude; absent .codex; has GEMINI.md; has .agents/hooks.json ;;
   esac
 done
 

@@ -32,22 +32,35 @@
 
 dot-agent は dotfiles のように手元に1つ置き、プロジェクトごとに `init.sh` で必要なものだけを入れる。
 
-1. **端末ごとに1回** — このリポジトリを clone する(例: `~/dot-agent`)。使うハーネス(Claude Code・Codex・agy)を
-   入れてログインし、auto モードの個人設定を入れる(例は [cli-routing](.agents/skills/cli-routing/SKILL.md) の
-   「権限で止まらないコマンドの書き方」)。
-2. **プロジェクトを作る** — `gh repo create <名前> --private --clone && cd <名前>`(既存のリポジトリでもよい。ルートで実行する)。
-3. **導入する** — `~/dot-agent/init.sh . [--with product] [--harness claude,codex,agy] [--base dev|main] --issue`
-   - `--with product`: 企画・UX のスキルとテンプレート(PRFAQ・UX 調査・ユーザーストーリー・UX 設計)を足す
-   - `--harness`: 使うハーネスの設定と入口だけを入れる(既定は3つすべて)
-   - `--base`: マージ先ブランチ(省略時は dev があれば dev、無ければ main)
-   - `--issue`: 最初のセットアップ issue を作る。`--dry-run` で何をするかだけを表示する
-   - 既存のファイルは上書きせず `<名前>.dot-agent.new` を置く(終了コード 2)。中身を取り込んでから `.new` を消す
-4. **セットアップ issue を進める** — Claude Code で「セットアップ issue を bolt で進めて」と頼む。AGENTS.md の
-   「プロジェクト固有」(技術スタック・正式グリーン判定のテストコマンド)、`.env.example`、マージ先ブランチの保護、
-   CI のひな形をそろえる。
-5. **以後** — 1つの機能につき1つの issue を立て、同じ流れ(AGENTS.md の基本ワークフロー)でマージ先に入れる。
-6. **dot-agent を更新したら** — `~/dot-agent/init.sh . --update`。手を入れていないファイルだけを更新し、
-   手を入れたファイルには `.new` を置く。導入した内容は `.agents/dot-agent.json` に記録される。
+**端末ごとに1回** — このリポジトリを clone する(例: `~/dot-agent`)。使うハーネス(Claude Code・Codex・agy)を入れて
+ログインし、auto モードの個人設定を入れる(例は [cli-routing](.agents/skills/cli-routing/SKILL.md) の「権限で止まらないコマンドの書き方」)。
+
+**新しいリポジトリを作る(1コマンド)**
+
+```sh
+~/dot-agent/init.sh ~/develop/<名前> --new --github private [--with product] [--harness claude,codex,agy] [--base dev]
+```
+
+ディレクトリ作成・`git init`・導入・git hook の有効化・最初のコミット・GitHub のリポジトリ作成と push・セットアップ issue
+までを行う(`--github` を省けばローカルだけ)。できるものは次のとおりで、どれもそのプロジェクト向けに書き換えて使う。
+
+| 書き換えるもの | 中身 |
+|---|---|
+| `AGENTS.md` の「プロジェクト固有」 | 技術スタック・正式グリーン判定のテストコマンド・マージ先 |
+| `docs/steering/{product,tech,architecture}.md` | プロダクト・技術・構造の方針(`--update` で上書きしない) |
+| `.env.example` | アプリに要る環境変数の名前とデフォルト値 |
+| `docs/process/*.md`・`.agents/skills/` | git・テスト・レビュー・進め方の型(workflows)。合わなければ直す |
+| `docs/product/templates/`(`--with product`) | PRFAQ・UX 調査・ユーザーストーリー・UX 設計 |
+
+次に Claude Code で「セットアップ issue を bolt で進めて」と頼む。以後は1つの機能につき1つの issue を立て、
+AGENTS.md の基本ワークフローでマージ先に入れる。
+
+**既存のリポジトリに入れる** — リポジトリのルートで `~/dot-agent/init.sh . [--with product] [--harness …] [--base dev|main] --issue`。
+既存のファイルは上書きせず `<名前>.dot-agent.new` を置く(終了コード 2)。中身を取り込んでから `.new` を消す。
+`--dry-run` で何をするかだけを表示する。
+
+**dot-agent を更新したら** — `~/dot-agent/init.sh . --update`。手を入れていないファイルだけを更新し、手を入れたファイルには
+`.new` を置く。導入した内容は `.agents/dot-agent.json` に記録される。
 
 ## 全体マップ
 

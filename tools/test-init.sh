@@ -334,6 +334,95 @@ while IFS="$tab" read -r group path mode; do
   expect test -e "$src/$path"
 done < "$src/init/manifest.txt"
 
+# 書き換える前提の方針の文書(seed)
+new_target
+run 0 "$target"
+for name in product tech architecture; do has "docs/steering/$name.md"; contains AGENTS.md "docs/steering/$name.md"; done
+contains docs/steering/tech.md '# tech'
+expect jq -e '.seeds | index("docs/steering/tech.md") and index("docs/knowledge/insights.md")' "$target/$record"
+printf '# 書き換えた方針\n' > "$target/docs/steering/tech.md"
+/bin/rm "$target/docs/steering/product.md"
+run 0 "$target" --update
+contains docs/steering/tech.md '書き換えた方針'
+absent docs/steering/product.md
+[[ "$out" == *docs/steering/product.md* ]] || fail "消した seed が出ない: $out"
+expect jq -e '.seeds | index("docs/steering/product.md")' "$target/$record"
+
+# 新規リポジトリ
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+/bin/rm -rf "$target"
+run 0 "$target" --new
+expect test -d "$target/.git"
+expect test "$(git -C "$target" branch --show-current)" = main
+expect test -z "$(git -C "$target" status --porcelain)"
+expect test "$(git -C "$target" rev-list --count HEAD)" = 1
+expect test "$(git -C "$target" config core.hooksPath)" = .githooks
+has docs/steering/architecture.md
+contains AGENTS.md 'マージ先ブランチ: `main`'
+run 1 "$target" --new
+/bin/rm -rf "$target"; mkdir "$target"
+run 0 "$target" --new --base dev --with product --harness codex
+expect git -C "$target" show-ref --verify --quiet refs/heads/dev
+expect git -C "$target" show-ref --verify --quiet refs/heads/main
+contains AGENTS.md 'マージ先ブランチ: `dev`'
+has .agents/skills/prfaq/SKILL.md
+/bin/rm -rf "$target"
+run 1 "$target" --new --update
+run 1 "$target" --new --dry-run
+run 1 "$target" --github private
+run 1 "$target" --new --github internal
+absent .git
+(
+  unset GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+  export HOME="$tmp/empty-home" XDG_CONFIG_HOME="$tmp/empty-home" GIT_CONFIG_NOSYSTEM=1
+  # 名前とメールを推測させない(推測できる端末ではコミットが通ってしまうため)
+  export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
+  mkdir -p "$HOME"
+  run 1 "$target" --new
+  [[ "$out" == *user.email* ]] || fail "コミットできない理由が出ない: $out"
+)
+absent .git
+/bin/rm -rf "$target"
+mkdir "$target"; printf 'x\n' > "$target/.hidden"
+run 1 "$target" --new
+absent .git
+/bin/rm -rf "$target" "$tmp/empty-dir"; mkdir "$tmp/empty-dir"; ln -s "$tmp/empty-dir" "$target"
+run 1 "$target/" --new
+expect test ! -e "$tmp/empty-dir/.git"
+/bin/rm -f "$target"
+new_target
+run 1 "$target/sub" --new
+absent sub
+/bin/rm -rf "$target"
+run 1 "$target" --new --github ''
+run 1 "$target" --new --base HEAD
+run 1 "$tmp/-dash" --new
+expect test ! -e "$tmp/-dash"
+mkdir "$tmp/jq-only"; ln -s "$(command -v jq)" "$tmp/jq-only/jq"
+(
+  export PATH="$tmp/jq-only:/usr/bin:/bin:/usr/sbin:/sbin"
+  if [ -z "$(command -v gh || true)" ]; then
+    run 1 "$target" --new --github private
+    [[ "$out" == *gh* ]] || fail "gh が無い理由が出ない: $out"
+  fi
+)
+absent .git
+mkdir "$target"
+out="$(cd "$target" && /bin/bash "$src/init.sh" . --new 2>&1)" || fail "空のディレクトリの中から --new: $out"
+contains .agents/dot-agent.json '"base": "main"'
+/bin/rm -rf "$target"
+
+# seeds の無い古い導入記録からの更新では、消した insights を作り直さない
+new_target
+run 0 "$target"
+jq 'del(.seeds)' "$target/$record" > "$tmp/legacy.json" && cp "$tmp/legacy.json" "$target/$record"
+/bin/rm "$target/docs/knowledge/insights.md" "$target/docs/steering/product.md"
+run 0 "$target" --update
+absent docs/knowledge/insights.md
+has docs/steering/product.md
+expect jq -e '.seeds | index("docs/knowledge/insights.md")' "$target/$record"
+/bin/rm -rf "$target"
+
 mkdir "$tmp/bin" "$tmp/no-gh"
 ln -s "$(command -v jq)" "$tmp/no-gh/jq"
 export GH_TEST_DIR="$tmp"
@@ -362,6 +451,27 @@ case "$1 $2" in
       shift 2
     done
     ;;
+  'repo create')
+    name="$3"; shift 3
+    source=; remote=origin; push=0
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --private|--public) printf '%s\n' "$1" > "$GH_TEST_DIR/gh.visibility" ;;
+        --source) source="$2"; shift ;;
+        --remote) remote="$2"; shift ;;
+        --push) push=1 ;;
+        *) exit 9 ;;
+      esac
+      shift
+    done
+    git init -q --bare "$GH_TEST_DIR/remote-$name.git"
+    if [ -n "${GH_REJECT_DEV-}" ]; then
+      printf '#!/bin/sh\nwhile read -r old new ref; do [ "$ref" != refs/heads/dev ] || exit 1; done\n' > "$GH_TEST_DIR/remote-$name.git/hooks/pre-receive"
+      chmod +x "$GH_TEST_DIR/remote-$name.git/hooks/pre-receive"
+    fi
+    git -C "$source" remote add "$remote" "$GH_TEST_DIR/remote-$name.git"
+    if [ "$push" -eq 1 ]; then git -C "$source" push -q -u "$remote" HEAD; fi
+    ;;
   *) exit 9 ;;
 esac
 STUB
@@ -385,6 +495,31 @@ new_target
   done
   run 0 "$target" --issue --with product --harness agy --base dev
   expect test "$(grep -c '^issue create ' "$tmp/gh.calls")" = 1
+)
+(
+  export PATH="$tmp/bin:$tmp/no-gh:/usr/bin:/bin:/usr/sbin:/sbin"
+  /bin/rm -f "$tmp/gh.calls" "$tmp/gh.title"
+  newrepo="$tmp/new-project"
+  out="$(/bin/bash "$src/init.sh" "$newrepo" --new --github private --base dev 2>&1)" || fail "github: $out"
+  expect grep -Fx -- '--private' "$tmp/gh.visibility"
+  expect grep -F -- 'repo create new-project --private --source' "$tmp/gh.calls"
+  expect test "$(grep -c '^issue create ' "$tmp/gh.calls")" = 1
+  expect git --git-dir="$tmp/remote-new-project.git" show-ref --verify --quiet refs/heads/main
+  expect git --git-dir="$tmp/remote-new-project.git" show-ref --verify --quiet refs/heads/dev
+  expect grep -F -- dev "$tmp/gh.body"
+  # GitHub の作成に失敗したら、ローカルのリポジトリを残して残りの手順を出す
+  printf '#!/bin/bash\nexit 1\n' > "$tmp/fail-bin/gh" 2>/dev/null || { mkdir "$tmp/fail-bin"; printf '#!/bin/bash\nexit 1\n' > "$tmp/fail-bin/gh"; }
+  chmod +x "$tmp/fail-bin/gh"
+  status=0; out="$(PATH="$tmp/fail-bin:$PATH" /bin/bash "$src/init.sh" "$tmp/failed-project" --new --github public --base dev 2>&1)" || status=$?
+  expect test "$status" = 1
+  [[ "$out" == *"cd "*"/failed-project"* && "$out" == *"gh repo create failed-project --public"* &&
+     "$out" == *"git push -u origin dev"* && "$out" == *"--update --issue"* ]] || fail "残りの手順が出ない: $out"
+  expect test "$(git -C "$tmp/failed-project" rev-list --count HEAD)" = 1
+  # マージ先ブランチの push だけ失敗したときも、対象へ移ってから続ける手順を出す
+  status=0; out="$(GH_REJECT_DEV=1 /bin/bash "$src/init.sh" "$tmp/push-failed" --new --github private --base dev 2>&1)" || status=$?
+  expect test "$status" = 1
+  [[ "$out" == *"cd "*"/push-failed"* && "$out" == *"git push -u origin dev"* && "$out" == *"--update --issue"* &&
+     "$out" != *"gh repo create push-failed"* ]] || fail "push の残りの手順が出ない: $out"
 )
 (
   export PATH="$tmp/no-gh:/usr/bin:/bin:/usr/sbin:/sbin"

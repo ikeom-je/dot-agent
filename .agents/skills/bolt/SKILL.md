@@ -60,6 +60,8 @@ bolt は「1トピックを `bolt_max_size` の範囲で収束させる」作業
       知見が無ければ PR 本文に「なし」と1行)
 - [ ] `docs/work/<topic>/` を削除した(恒久成果物は docs/design/ 等へ移してから —
       [git.md](../../../docs/process/git.md) マージ収束ルール)
+- [ ] 人間のレビューを待つ条件([git.md](../../../docs/process/git.md) の「人間のレビューを待つ PR」)に
+      当たらないことを確かめた(当たれば PR を作って止める。ローカル運用では merge せずに止める)
 - [ ] PR を squash merge し(`Closes #<番号>` で issue クローズ)、ブランチと worktree を
       削除した
 - [ ] 続きのトピックがあれば新しい issue として起票した(このboltを膨らませない)

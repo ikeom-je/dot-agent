@@ -69,7 +69,7 @@ dot-agent は dotfiles のように手元に1つ置き、プロジェクトご�
 | `.agents/agents/` | codex-worker / ux-researcher / cross-reviewer subagent |
 | `docs/process/` | lifecycle / git / test / review / release / workflows(ユースケース別プロファイル)のプロセスと収束ルール |
 | `docs/product/templates/` | PRFAQ / UX調査 / ユーザーストーリー / UX設計 / Lean Canvas / ピッチ資料 テンプレート |
-| `docs/design/templates/` | design-doc / ADR テンプレート |
+| `docs/design/templates/` | design-doc / ADR / steering(プロダクト・技術・構造の方針)のテンプレート |
 | `docs/work/` | bolt の一時作業場(1 bolt = 1 ディレクトリ。merge 時に削除) |
 | `docs/knowledge/` | 知見の永続化(忘却防止の dump 先。insights.md が正) |
 | `.gitignore` | 秘密情報・OS/エディタゴミ・生成物の混入防御 |

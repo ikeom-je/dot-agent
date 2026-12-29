@@ -78,7 +78,7 @@ subagent・委譲先として起動されたときは、エージェント定義
 | 企画・UX(PRFAQ・UX調査・ユーザーストーリー・UX設計) | [prfaq](.agents/skills/prfaq/SKILL.md) / [ux-research](.agents/skills/ux-research/SKILL.md) / [user-story](.agents/skills/user-story/SKILL.md) / [ux-design](.agents/skills/ux-design/SKILL.md) | <!-- option:product -->
 | 編成の見直し・外部スキルの導入 | [roster-review](.agents/skills/roster-review/SKILL.md) / [skill-install](.agents/skills/skill-install/SKILL.md) |
 | 各ハーネスのベストプラクティス | [cli-best-practices.md](docs/process/cli-best-practices.md) |
-| 作業・設計のテンプレート | [docs/work/README.md](docs/work/README.md) / [docs/design/templates/](docs/design/templates/) |
+| 作業・設計のテンプレート | [docs/work/README.md](docs/work/README.md) / [docs/design/templates/](docs/design/templates/)(プロジェクトの方針は steering/) |
 | プロダクト成果物のテンプレート | [docs/product/templates/](docs/product/templates/) | <!-- option:product -->
 
 ## 記述言語
@@ -91,6 +91,7 @@ subagent・委譲先として起動されたときは、エージェント定義
 - プロダクト概要: / 技術スタック:
 - ビルド: `<command>` / テスト: `<command>`(グリーン判定の正式コマンド)/ lint: `<command>`
 - バージョニング: SemVer | 日付タグ / リリース固有手順: <リンク> / リリースノートの対象読者:
+- 方針(長くなるものは docs/steering/ に書き、ここにはリンクだけ): プロダクト <リンク> / 技術 <リンク> / 構造 <リンク>
 -->
 
 - マージ先ブランチ: `main`

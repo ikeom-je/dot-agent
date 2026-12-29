@@ -4,7 +4,7 @@ trap 'exit 1' ERR
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 usage() {
-  die "usage: $0 <対象ディレクトリ> [--with <product>] [--harness <claude,codex,agy>] [--base <ブランチ>] [--issue] [--dry-run] [--update]"
+  die "usage: $0 <対象ディレクトリ> [--new [--github private|public]] [--with <product>] [--harness <claude,codex,agy>] [--base <ブランチ>] [--issue] [--dry-run] [--update]"
 }
 [ "$#" -ge 1 ] || usage
 target_arg="$1"
@@ -14,17 +14,21 @@ shift
 dry_run=0
 update=0
 issue=0
+new=0
+unset github
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --with|--harness|--base)
+    --with|--harness|--base|--github)
       [ "$#" -ge 2 ] && [[ "$2" != --* ]] || usage
       case "$1" in
         --with) modules="$2" ;;
         --harness) harness="$2" ;;
         --base) base="$2" ;;
+        --github) github="$2" ;;
       esac
       shift
       ;;
+    --new) new=1 ;;
     --issue) issue=1 ;;
     --dry-run) dry_run=1 ;;
     --update) update=1 ;;
@@ -34,7 +38,7 @@ while [ "$#" -gt 0 ]; do
 done
 
 check_base() {
-  [ -n "$1" ] && [[ "$1" != -* ]] && git check-ref-format "refs/heads/$1" >/dev/null ||
+  [ -n "$1" ] && [[ "$1" != -* ]] && [ "$1" != HEAD ] && git check-ref-format "refs/heads/$1" >/dev/null ||
     die "不正なマージ先ブランチ: $1"
 }
 check_options() {
@@ -51,8 +55,43 @@ check_options() {
 }
 check_options "${modules-}" "${harness-claude,codex,agy}"
 if [ "${base+x}" ]; then check_base "$base"; fi
+if [ "${github+x}" ]; then
+  [ "$new" -eq 1 ] || die "--github は --new と一緒に使います"
+  case "$github" in private|public) ;; *) die "--github には private か public を指定します: $github" ;; esac
+  issue=1
+fi
 
 src="$(cd "$(dirname "$0")" && pwd -P)"
+if [ "$new" -eq 1 ]; then
+  [ "$update" -eq 0 ] && [ "$dry_run" -eq 0 ] || die "--new は --update・--dry-run と一緒に使えません"
+  # 途中で止まって半端なリポジトリが残らないよう、作る前に確かめられることを先に確かめる
+  while [[ "$target_arg" == */ && "$target_arg" != / ]]; do target_arg="${target_arg%/}"; done
+  existed=0
+  if [ -e "$target_arg" ] || [ -L "$target_arg" ]; then
+    [ -d "$target_arg" ] && [ ! -L "$target_arg" ] || die "--new の対象は、まだ無いか空のディレクトリにします: $target_arg"
+    # 名前に改行だけを含むファイルも数えるよう、パスごと出して空かを見る
+    first="$(find "$target_arg" -mindepth 1 -maxdepth 1 -print -quit)" || die "--new の対象の中身を確かめられません: $target_arg"
+    [ -z "$first" ] || die "--new の対象は、まだ無いか空のディレクトリにします: $target_arg"
+    existed=1
+  fi
+  parent="$(cd -- "$(dirname -- "$target_arg")" 2>/dev/null && pwd -P)" || die "--new の親ディレクトリがありません: $target_arg"
+  if [ "$existed" -eq 1 ]; then name="$(basename -- "$(cd -- "$target_arg" && pwd -P)")"; else name="$(basename -- "$target_arg")"; fi
+  [[ "$name" != -* && "$name" != .* ]] || die "--new のディレクトリ名は - や . で始めません: $name"
+  # 既存のリポジトリの中(作業ツリーや .git の中)には作らない。git の検査は所有者の設定などで失敗しうるので、
+  # 親をたどって .git があるか、.git の中かを直接見る
+  dir="$parent"
+  while :; do
+    [ ! -e "$dir/.git" ] && [ "$(basename -- "$dir")" != .git ] || die "既存の git リポジトリの中には --new で作れません: $target_arg"
+    [ "$dir" != / ] || break
+    dir="$(dirname -- "$dir")"
+  done
+  git -C "$parent" var GIT_AUTHOR_IDENT >/dev/null 2>&1 && git -C "$parent" var GIT_COMMITTER_IDENT >/dev/null 2>&1 ||
+    die "最初のコミットに使う名前とメールがありません(git config --global user.name と user.email を設定してください)"
+  if [ "${github+x}" ]; then command -v gh >/dev/null || die "gh が見つかりません(--github を外すか、gh を入れてください)"; fi
+  base="${base-main}"
+  if [ "$existed" -eq 0 ]; then mkdir -- "$target_arg" || die "ディレクトリを作れません: $target_arg"; fi
+  git init -q -b main -- "$target_arg" || die "リポジトリを作れません: $target_arg"
+fi
 target="$(cd -- "$target_arg" 2>/dev/null && pwd -P)" || die "対象を開けません: $target_arg"
 top="$(git -C "$target" rev-parse --show-toplevel 2>/dev/null)" || die "対象は git リポジトリではありません: $target"
 top="$(cd -- "$top" && pwd -P)"
@@ -100,7 +139,8 @@ elif [ -f "$record" ]; then
       (.harness | type == "array" and length > 0 and
         length == (unique | length) and all(.[]; . == "claude" or . == "codex" or . == "agy")) and
       (.base | type == "string") and
-      (.files | type == "object" and all(.[]; type == "string" and test("^[0-9a-f]{64}$")))
+      (.files | type == "object" and all(.[]; type == "string" and test("^[0-9a-f]{64}$"))) and
+      ((.seeds // []) | type == "array" and all(.[]; type == "string"))
     )
   ' "$record")" || die "導入記録が壊れています: $record"
   check_base "$(jq -r .base <<< "$previous")"
@@ -168,7 +208,10 @@ digest() {
 }
 filter_markdown() {
   DOT_AGENT_BASE="$base" awk -v modules=",$modules," -v harness=",$harness,other," -v path="$1" '
-    function print_base() { printf "\n- マージ先ブランチ: `%s`\n", ENVIRON["DOT_AGENT_BASE"] }
+    function print_base() {
+      printf "\n- マージ先ブランチ: `%s`\n", ENVIRON["DOT_AGENT_BASE"]
+      print "- 方針(書き換えて使う): [プロダクト](docs/steering/product.md) / [技術](docs/steering/tech.md) / [構造](docs/steering/architecture.md)"
+    }
     path == "AGENTS.md" && $0 == "## プロジェクト固有" {
       print
       in_project = 1
@@ -229,7 +272,7 @@ install_ignore() {
 }
 
 install_file() {
-  local from="$1" to="$1" policy="$2" tree_mode="$3" file_mode=644
+  local from="$1" to="${4:-$1}" policy="$2" tree_mode="$3" file_mode=644
   local next current= old= candidate content="$scratch/content"
   [ "$tree_mode" != 100755 ] || file_mode=755
   case "$from" in
@@ -240,7 +283,16 @@ install_file() {
   manifest_path "$to" || die "配布先にできないパス: $to"
   printf '%s\0' "$to" >> "$scratch/selected"
   if ! safe_path "$to"; then conflict "$to"; return; fi
-  if [ "$policy" = seed ] && [ -f "$to" ]; then return; fi
+  if [ "$policy" = seed ]; then
+    # 書き換える前提の文書。あれば触らず、前に置いたものを利用者が消していれば作り直さない
+    printf '%s\0' "$to" >> "$scratch/seeds"
+    if [ -f "$to" ]; then return; fi
+    # seeds の無い古い記録では、それまで唯一の seed だった insights を置いたものとみなす
+    if [ "$update" -eq 1 ] && jq -e --arg path "$to" '(.seeds // ["docs/knowledge/insights.md"]) | index($path)' <<< "$previous" >/dev/null; then
+      printf '%s\0' "$to" >> "$scratch/deleted"
+      return
+    fi
+  fi
 
   source_content "$from" > "$content"
   case "$to" in
@@ -284,6 +336,7 @@ install_file() {
 : > "$scratch/selected"
 : > "$scratch/hashes"
 : > "$scratch/deleted"
+: > "$scratch/seeds"
 source_content init/manifest.txt > "$scratch/manifest"
 printf '導入先 %s (マージ先 %s / ハーネス %s / 追加モジュール %s)\n' "$target" "$base" "$harness,other" "${modules:-なし}"
 while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
@@ -295,18 +348,24 @@ while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
     *) die "manifest の不明なグループ: $group" ;;
   esac
   [ -n "$path" ] && [ -z "$extra" ] && manifest_path "$path" || die "manifest の不正なパス: $path"
-  case "$policy" in ''|seed) ;; *) die "manifest の不明な指定: $policy" ;; esac
+  dest=
+  case "$policy" in
+    ''|seed) ;;
+    seed=*) dest="${policy#seed=}"; policy=seed; manifest_path "$dest" || die "manifest の不正な置き場所: $dest" ;;
+    *) die "manifest の不明な指定: $policy" ;;
+  esac
   entry="$(source_git ls-tree "$source_commit" -- "$path")"
   case "${entry%% *}" in
     040000)
       source_git ls-tree -r -z "$source_commit" -- "$path/" > "$scratch/tracked"
       while IFS= read -r -d '' entry; do
+        from="${entry#*$'\t'}"
         case "${entry%% *}" in
-          100644|100755) install_file "${entry#*$'\t'}" "$policy" "${entry%% *}" ;;
+          100644|100755) install_file "$from" "$policy" "${entry%% *}" "${dest:+$dest/${from#"$path"/}}" ;;
         esac
       done < "$scratch/tracked"
       ;;
-    100644|100755) install_file "$path" "$policy" "${entry%% *}" ;;
+    100644|100755) install_file "$path" "$policy" "${entry%% *}" "${dest:+$dest/${path##*/}}" ;;
     120000) ;;
     *) die "manifest のパスがコピー元にありません: $path" ;;
   esac
@@ -333,12 +392,13 @@ fi
 if [ "$record_safe" -eq 1 ]; then
   jq -RSs --argjson old "$previous" --arg source "$source_commit" --arg modules "$modules" \
     --arg harness "$harness" --arg base "$base" \
-    --rawfile drop "$scratch/unselected" '
+    --rawfile drop "$scratch/unselected" --rawfile seeds "$scratch/seeds" '
     split("\u0000") as $pairs |
     ($drop | split("\n") | map(select(length > 0))) as $dropped |
     ($old | .files |= with_entries(select(.key as $k | $dropped | index($k) | not))) as $old |
     {source: $source, modules: ($modules | split(",")), harness: ($harness | split(",")), base: $base,
-     files: (reduce range(0; ($pairs | length) - 1; 2) as $i ($old.files; .[$pairs[$i]] = $pairs[$i+1]))}
+     files: (reduce range(0; ($pairs | length) - 1; 2) as $i ($old.files; .[$pairs[$i]] = $pairs[$i+1])),
+     seeds: ($seeds | split("\u0000") | map(select(length > 0)) | unique)}
   ' "$scratch/hashes" > "$scratch/record"
   if ! cmp -s "$scratch/record" "$record"; then write_file "$scratch/record" "$record" 644; fi
 fi
@@ -395,6 +455,35 @@ setup_issue() {
 
 sync_links
 report_conflicts
+
+# 新規リポジトリ: hook を有効にして最初のコミットを作り、必要なら GitHub に作って push する
+start_repository() {
+  [ "$status" -eq 0 ] || die "導入で競合があったため、最初のコミットを作りません"
+  git config core.hooksPath .githooks
+  git add -A
+  if ! git commit -q -m "chore: dot-agent を導入する" 2>"$scratch/commit-error"; then
+    cat "$scratch/commit-error" >&2
+    die "最初のコミットを作れません(上の理由を直してから、対象で git commit してください)"
+  fi
+  if [ "$base" != main ]; then git branch "$base"; fi
+  printf '最初のコミットを作りました(%s)\n' "$(git rev-parse --short HEAD)"
+  [ "${github+x}" ] || return 0
+  # ここから先で止まったら、残りの手順を表示して終わる(ローカルのリポジトリはできている)
+  local name cd_line push_base finish
+  name="$(basename "$target")"
+  cd_line="$(printf '  cd %q' "$target")"
+  push_base=
+  if [ "$base" != main ]; then push_base="$(printf '  git push -u origin %q' "$base")"$'\n'; fi
+  finish="$(printf '  %q . --update --issue' "$src/init.sh")"
+  if ! env -u GH_REPO gh repo create "$name" "--$github" --source "$target" --remote origin --push; then
+    die "GitHub のリポジトリを作れないか、push できません。残りは次の手順で進めてください"$'\n'"$cd_line"$'\n'"$(printf '  gh repo create %q --%s --source . --remote origin --push' "$name" "$github")"$'\n'"  (GitHub に作られていれば代わりに: git remote add origin <URL> && git push -u origin main)"$'\n'"$push_base$finish"
+  fi
+  if [ "$base" != main ] && ! git push -q -u origin "$base"; then
+    die "マージ先ブランチを push できません。残りは次の手順で進めてください"$'\n'"$cd_line"$'\n'"$push_base$finish"
+  fi
+}
+if [ "$new" -eq 1 ]; then start_repository; fi
+
 if [ "$issue" -eq 1 ]; then source_content init/setup-issue.md > "$scratch/issue-template"; fi
 setup_issue
 if [ "$dry_run" -eq 0 ] && [ -d "$target/.githooks" ]; then

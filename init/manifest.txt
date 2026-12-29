@@ -23,6 +23,7 @@ core	docs/process/test.md
 core	docs/process/workflows.md
 core	docs/work/README.md
 core	docs/design/templates
+core	docs/design/templates/steering	seed=docs/steering
 core	docs/knowledge/README.md
 core	tools/new-bolt.sh
 core	tools/scan-sensitive.sh

@@ -38,7 +38,7 @@ dot-agent は dotfiles のように手元に1つ置き、プロジェクトご�
 **新しいリポジトリを作る(1コマンド)**
 
 ```sh
-~/dot-agent/init.sh ~/develop/<名前> --new --github private [--with product] [--harness claude,codex,agy] [--base dev]
+~/dot-agent/init.sh ~/develop/<名前> --new --github private [--with product,adhd] [--harness claude,codex,agy] [--base dev]
 ```
 
 ディレクトリ作成・`git init`・導入・git hook の有効化・最初のコミット・GitHub のリポジトリ作成と push・セットアップ issue
@@ -51,6 +51,14 @@ dot-agent は dotfiles のように手元に1つ置き、プロジェクトご�
 | `.env.example` | アプリに要る環境変数の名前とデフォルト値 |
 | `docs/process/*.md`・`.agents/skills/` | git・テスト・レビュー・進め方の型(workflows)。合わなければ直す |
 | `docs/product/templates/`(`--with product`) | PRFAQ・UX 調査・ユーザーストーリー・UX 設計 |
+
+追加モジュール(`--with`)は既定ではどれも入らず、要るものだけを `,` で並べて選ぶ。あとから足すときは
+`--update --with <今のもの>,<足すもの>` とする(並べたものだけになる)。
+
+| モジュール | 入るもの |
+|---|---|
+| `product` | 企画・UX のスキル(prfaq・ux-research・user-story・ux-design)とテンプレート |
+| `adhd` | [i-have-adhd](https://github.com/ayghri/i-have-adhd)(MIT)。返答を「次の一手から・番号付きの手順・前置きとまとめなし」の形にするスキル。Claude Code(`/i-have-adhd`)と Codex(`$i-have-adhd`)では明示的に呼んだときだけ効き、「stop adhd mode」まで続く(agy が自動で呼ばないことは未確認) |
 
 次に Claude Code で「セットアップ issue を bolt で進めて」と頼む。以後は1つの機能につき1つの issue を立て、
 AGENTS.md の基本ワークフローでマージ先に入れる。

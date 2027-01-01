@@ -4,7 +4,7 @@ trap 'exit 1' ERR
 
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 usage() {
-  die "usage: $0 <対象ディレクトリ> [--new [--github private|public]] [--with <product>] [--harness <claude,codex,agy>] [--base <ブランチ>] [--issue] [--dry-run] [--update]"
+  die "usage: $0 <対象ディレクトリ> [--new [--github private|public]] [--with <product,adhd>] [--harness <claude,codex,agy>] [--base <ブランチ>] [--issue] [--dry-run] [--update]"
 }
 [ "$#" -ge 1 ] || usage
 target_arg="$1"
@@ -15,7 +15,8 @@ dry_run=0
 update=0
 issue=0
 new=0
-unset github
+# 呼び出し元の環境に同じ名前の変数があっても、指定しなかったものとして扱う
+unset github modules harness base
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --with|--harness|--base|--github)
@@ -41,8 +42,20 @@ check_base() {
   [ -n "$1" ] && [[ "$1" != -* ]] && [ "$1" != HEAD ] && git check-ref-format "refs/heads/$1" >/dev/null ||
     die "不正なマージ先ブランチ: $1"
 }
+check_list() {
+  # $1: 種類 / $2: 選べる名前(,区切り) / $3: 指定(,区切り)
+  local rest="$3" token seen=,
+  while :; do
+    token="${rest%%,*}"
+    [[ ",$2," == *,"$token",* && -n "$token" ]] || die "不明な$1: $token"
+    [[ "$seen" != *,"$token",* ]] || die "$1が重複しています: $token"
+    seen="$seen$token,"
+    [[ "$rest" == *,* ]] || break
+    rest="${rest#*,}"
+  done
+}
 check_options() {
-  case "$1" in ''|product) ;; *) die "不明なモジュール: $1" ;; esac
+  if [ -n "$1" ]; then check_list モジュール product,adhd "$1"; fi
   local rest="$2" token seen=,
   while :; do
     token="${rest%%,*}"
@@ -135,7 +148,8 @@ elif [ -f "$record" ]; then
     select(length == 1) | .[0] | select(
       type == "object" and
       (.source | type == "string" and test("^[0-9a-f]{40}([0-9a-f]{24})?$")) and
-      (.modules == [] or .modules == ["product"]) and
+      (.modules | type == "array" and length == (unique | length) and
+        all(.[]; . == "product" or . == "adhd")) and
       (.harness | type == "array" and length > 0 and
         length == (unique | length) and all(.[]; . == "claude" or . == "codex" or . == "agy")) and
       (.base | type == "string") and
@@ -343,7 +357,7 @@ while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
   case "$group" in
     ''|\#*) continue ;;
     core) ;;
-    product) [ "$modules" = product ] || continue ;;
+    product|adhd) [[ ",$modules," == *,"$group",* ]] || continue ;;
     harness:claude|harness:codex|harness:agy) [[ ",$harness," == *,"${group#harness:}",* ]] || continue ;;
     *) die "manifest の不明なグループ: $group" ;;
   esac
@@ -351,7 +365,10 @@ while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
   dest=
   case "$policy" in
     ''|seed) ;;
-    seed=*) dest="${policy#seed=}"; policy=seed; manifest_path "$dest" || die "manifest の不正な置き場所: $dest" ;;
+    seed=*|to=*)
+      dest="${policy#*=}"; policy="${policy%%=*}"; [ "$policy" = seed ] || policy=
+      manifest_path "$dest" || die "manifest の不正な置き場所: $dest"
+      ;;
     *) die "manifest の不明な指定: $policy" ;;
   esac
   entry="$(source_git ls-tree "$source_commit" -- "$path")"
@@ -365,7 +382,10 @@ while IFS=$'\t' read -r group path policy extra || [ -n "$group" ]; do
         esac
       done < "$scratch/tracked"
       ;;
-    100644|100755) install_file "$path" "$policy" "${entry%% *}" "${dest:+$dest/${path##*/}}" ;;
+    100644|100755)
+      [ -z "$dest" ] || die "manifest の置き場所はディレクトリにだけ指定できます: $path"
+      install_file "$path" "$policy" "${entry%% *}"
+      ;;
     120000) ;;
     *) die "manifest のパスがコピー元にありません: $path" ;;
   esac

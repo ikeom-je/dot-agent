@@ -67,6 +67,7 @@ description: タスクを Claude Code / Codex / Antigravity のどれで実行�
    リポジトリを直接読ませる(Antigravity なら `--dir` で AGENTS.md を読ませる)。
 2. **ダイジェストで受ける** — 生の出力全文をコンテキストに戻さない。変更ファイル一覧+要約を受け、
    確認は diff に対して行う。
+   報告の形を整えたいときは、委譲プロンプトで i-have-adhd を名前で明示的に呼び(Codex は `$i-have-adhd`、Claude Code は `/i-have-adhd`、agy はスキル名を書いて使うよう指示する)、エージェント間では不要な規則(一覧を5件に抑える・時間の見積もり・状態の書き直し・次の一手)を外すよう書く。短くなるとは限らない(実測では指摘が増えて長くなった)ので、使うかは案件ごとに決める <!-- option:adhd -->
 3. **検証は指揮者が行う** — subagent の自己申告 GREEN を信じない。
    [docs/process/test.md](../../../docs/process/test.md) に従い、クリーン状態で自分で実行して判定する。
 

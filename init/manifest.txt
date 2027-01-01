@@ -49,3 +49,4 @@ harness:codex	.agents/agents/codex-worker.md
 harness:agy	.agents/harness/antigravity.md
 harness:agy	.gemini/settings.json
 harness:agy	.agents/hooks.json
+adhd	init/optional/i-have-adhd	to=.agents/skills/i-have-adhd

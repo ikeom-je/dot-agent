@@ -67,11 +67,13 @@ expect test -x "$target/.githooks/pre-push"
 [[ "$out" == *"core.hooksPath .githooks"* ]] || fail "git hook の案内が無い: $out"
 for path in .agents/skills/prfaq .env .env.local README.md LICENSE tools/test-init.sh \
   tools/check-links.sh .claude/settings.local.json .claude/output-styles .agents/allowlist.txt \
-  .agents/skills/bolt/untracked .agents/skills/bolt/source-link docs/product; do absent "$path"; done
+  .agents/skills/bolt/untracked .agents/skills/bolt/source-link docs/product \
+  .agents/skills/i-have-adhd .claude/skills/i-have-adhd init; do absent "$path"; done
 lacks AGENTS.md 'option:'
 lacks AGENTS.md 'harness:'
 lacks AGENTS.md '[ux-design]'
 lacks AGENTS.md 'uncommitted'
+lacks .agents/skills/cli-routing/SKILL.md 'i-have-adhd'
 lacks .agents/skills/bolt/SKILL.md uncommitted
 lacks .agents/skills/bolt/SKILL.md 'scan --diff main'
 lacks .agents/skills/sanitize/SKILL.md 'scan --diff main'
@@ -95,7 +97,43 @@ run 0 "$target" --with product
 has .agents/skills/prfaq/SKILL.md
 has docs/product/templates/pitch-deck.md
 contains AGENTS.md '[ux-design]'
+absent .agents/skills/i-have-adhd
+lacks .agents/skills/cli-routing/SKILL.md 'i-have-adhd'
+expect jq -e '.modules == ["product"]' "$target/$record"
 linked
+
+# 任意のモジュールは個別に選ぶ。i-have-adhd は既定では入れない
+new_target
+run 0 "$target" --with adhd --harness claude
+has .agents/skills/i-have-adhd/SKILL.md
+has .agents/skills/i-have-adhd/agents/openai.yaml
+has .agents/skills/i-have-adhd/LICENSE
+expect cmp "$src/init/optional/i-have-adhd/SKILL.md" "$target/.agents/skills/i-have-adhd/SKILL.md"
+expect test -L "$target/.claude/skills/i-have-adhd"
+absent .agents/skills/prfaq
+contains .agents/skills/cli-routing/SKILL.md 'i-have-adhd'
+expect jq -e '.modules == ["adhd"] and (.files | has(".agents/skills/i-have-adhd/SKILL.md"))' "$target/$record"
+linked
+run 0 "$target" --update
+expect jq -e '.modules == ["adhd"] and (.files | has(".agents/skills/i-have-adhd/SKILL.md"))' "$target/$record"
+contains .agents/skills/cli-routing/SKILL.md 'i-have-adhd'
+run 0 "$target" --update --with product,adhd
+run 0 "$target" --update
+expect jq -e '.modules == ["product","adhd"] and (.files | has(".agents/skills/i-have-adhd/SKILL.md") and has(".agents/skills/prfaq/SKILL.md"))' "$target/$record"
+contains AGENTS.md '[ux-design]'
+contains .agents/skills/cli-routing/SKILL.md 'i-have-adhd'
+lacks .agents/skills/cli-routing/SKILL.md 'option:'
+linked
+# 環境の変数は指定とみなさない
+new_target
+modules=adhd harness=claude run 0 "$target"
+absent .agents/skills/i-have-adhd
+expect jq -e '.modules == [] and (.harness | length) == 3' "$target/$record"
+for bad in adhd,adhd adhd, ,adhd unknown product,unknown; do
+  new_target
+  run 1 "$target" --with "$bad"
+  absent "$record"
+done
 
 new_target
 printf '#!/bin/sh\nexit 0\n' > "$target/.git/hooks/pre-commit"; chmod +x "$target/.git/hooks/pre-commit"
